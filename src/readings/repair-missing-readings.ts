@@ -1,4 +1,4 @@
-import entries from './jmdict-furigana.json';
+import { fragments, type AlignedReading } from './jmdict-index';
 import { contextualFragmentReadings, reviewedJapaneseReadings } from './reviewed-readings';
 import type { AnnotatedToken, PhoneticToken } from '../types';
 
@@ -7,10 +7,6 @@ const hira = (s: string) => s.normalize('NFKC').replace(/[ァ-ヶ]/g, c => Strin
 type Candidate = { surface: string; offset: number; reading: string };
 const cache = new Map<string, Candidate[]>();
 const reviewedSurfaces = new Set(reviewedJapaneseReadings.map(([text]) => text));
-const sourceEntries = [
-  ...(entries as [string, PhoneticToken][]).filter(([text]) => !reviewedSurfaces.has(text)),
-  ...reviewedJapaneseReadings,
-];
 const endings: Record<string, string[]> = {
   'う': ['わ', 'い', 'え', 'お', 'っ'], 'く': ['か', 'き', 'け', 'こ', 'い'],
   'ぐ': ['が', 'ぎ', 'げ', 'ご', 'い'], 'す': ['さ', 'し', 'せ', 'そ'],
@@ -23,27 +19,32 @@ function candidates(chars: string): Candidate[] {
   const cached = cache.get(chars);
   if (cached) return cached;
   const found: Candidate[] = [];
-  for (const [surface, parts] of sourceEntries) {
+  const aligned = fragments(chars).filter(([surface]) => !reviewedSurfaces.has(surface));
+  for (const [surface, parts] of reviewedJapaneseReadings) {
     if (!surface.includes(chars)) continue;
+    let offset = 0;
+    for (const [text, reading] of parts) {
+      if (text === chars && reading && !han.test(reading)) {
+        const entry: AlignedReading = [surface, offset, reading, Number(parts[parts.length - 1]?.[0].endsWith(surface.slice(-1)))];
+        aligned.push(entry);
+      }
+      offset += text.length;
+    }
+  }
+  for (const [surface, offset, reading, inflects] of aligned) {
     if (surface === '吐' || surface === '歓') continue;
     // Reuse aligned dictionary stems for inflections. No character's most
     // frequent on/kun reading is ever used as a general-purpose default.
     const variants = [surface];
     const last = surface.slice(-1);
-    if (endings[last] && parts[parts.length - 1]?.[0].endsWith(last)) {
+    if (endings[last] && inflects) {
       variants.push(...endings[last].map(end => surface.slice(0, -1) + end));
       // Ichidan/longer kana stems (咥える -> 咥え, 憑りつく -> 憑りつ).
       if (/[ぁ-ゖ]{2}$/u.test(surface)) variants.push(surface.slice(0, -1));
     }
-    let offset = 0;
-    for (const part of parts) {
-      if (part[0] === chars && part[1] && !han.test(part[1])) {
-        for (const variant of variants) {
-          if (variant.slice(offset, offset + chars.length) === chars)
-            found.push({ surface: variant, offset, reading: hira(part[1]) });
-        }
-      }
-      offset += part[0].length;
+    for (const variant of variants) {
+      if (variant.slice(offset, offset + chars.length) === chars)
+        found.push({ surface: variant, offset, reading: hira(reading) });
     }
   }
   cache.set(chars, found);

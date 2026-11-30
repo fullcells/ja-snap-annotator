@@ -1,26 +1,25 @@
 import { protectedJapaneseReadingText } from "../treatments/spelling-overrides";
 import type { AnnotatedToken, PhoneticToken } from '../types';
-import entries from './jmdict-furigana.json';
+import { spellings } from './jmdict-index';
 import { reviewedJapaneseReadings } from './reviewed-readings';
 import { repairMissingJapaneseReadings } from './repair-missing-readings';
 export { default as japaneseReadingSource } from './jmdict-furigana-source.json';
 
 const hira = (s: string) => s.normalize('NFKC').replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
-let dictionary: Map<string, PhoneticToken[]> | undefined;
-function readings() {
-  if (!dictionary) {
-    dictionary = new Map();
-    for (const [text, parts] of entries as [string, PhoneticToken][]) {
-      const options = dictionary.get(text) ?? [];
-      const reading = parts.map(p => hira(p[1] ?? p[0])).join('');
-      if (!options.some(option => option.map(p => hira(p[1] ?? p[0])).join('') === reading)) options.push(parts);
-      dictionary.set(text, options);
-    }
-    for (const [text, parts] of reviewedJapaneseReadings) {
-      if (text !== '吐' && text !== '歓' && text !== '閾値') dictionary.set(text, [parts]);
-    }
+const reviewed = new Map(reviewedJapaneseReadings.filter(([text]) =>
+  text !== '吐' && text !== '歓' && text !== '閾値'));
+function readingsFor(text: string): PhoneticToken[] {
+  const override = reviewed.get(text);
+  if (override) return [override];
+  const seen = new Set<string>();
+  const options: PhoneticToken[] = [];
+  for (const [parts] of spellings(text)) {
+    const reading = parts.map(p => hira(p[1] ?? p[0])).join('');
+    if (seen.has(reading)) continue;
+    seen.add(reading);
+    options.push(parts);
   }
-  return dictionary;
+  return options;
 }
 
 /** Choose a whole-word dictionary reading, retaining ambiguity and character spans.
@@ -42,8 +41,8 @@ export function resolveJapaneseReadings(tokens: AnnotatedToken[], protectedText:
       surface += token.text;
       if (surface.length > 64) break;
       if ([...surface].length < 2) continue; // Do not replace isolated names/characters with dictionary stems.
-      const options = readings().get(surface);
-      if (!options) continue;
+      const options = readingsFor(surface);
+      if (!options.length) continue;
       const currentReading = tokens.slice(start, end + 1).flatMap(t => t.phoneticToken ?? [[t.text]]).map(p => hira(p[1] ?? p[0])).join('');
       const matching = options.find(parts => parts.map(p => hira(p[1] ?? p[0])).join('') === currentReading);
       const selected = matching ?? (options.length === 1 ? options[0] : undefined);

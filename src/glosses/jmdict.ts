@@ -12,7 +12,7 @@
 //   up here; kana verbs and adjectives are left to words2.
 // - Content words only, by Kuromoji's analysis: particles, auxiliaries, symbols, fillers, numbers, names and
 //   dependent nouns (こと, ため, ところ) are never glossed from JMdict; the house notation and words2 cover them.
-import entries from '../readings/jmdict-furigana.json';
+import { spellings } from '../readings/jmdict-index';
 import kanaGlosses from './jmdict-kana-glosses.json';
 import type { AnnotatedToken } from '../types';
 import { applyJapaneseBaseFormGlosses } from './base-form';
@@ -26,34 +26,16 @@ const SKIPPED_POS = new Set(['助詞', '助動詞', '記号', 'フィラー', '�
 const SKIPPED_DETAIL = new Set(['非自立', '数']);
 const hira = (s: string) => s.normalize('NFKC').replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
 
-type Entry = [spelling: string, parts: [string, string?][], gloss?: string];
-// spelling → its glossed index entries. The map holds references to the imported tuples (a single tuple, or a list
-// when a spelling has several), and readings are joined only when looked up: about 8 MB of heap rather than ~60 MB for
-// a map of per-reading objects.
-let bySpelling: Map<string, Entry | Entry[]> | undefined;
-function entriesFor(text: string): Entry[] {
-	if (!bySpelling) {
-		bySpelling = new Map();
-		for (const entry of entries as Entry[]) {
-			if (!entry[2]) continue;
-			const known = bySpelling.get(entry[0]);
-			if (!known) bySpelling.set(entry[0], entry);
-			else if (typeof known[0] === 'string') bySpelling.set(entry[0], [known as Entry, entry]);
-			else (known as Entry[]).push(entry);
-		}
-	}
-	const found = bySpelling.get(text);
-	return !found ? [] : typeof found[0] === 'string' ? [found as Entry] : found as Entry[];
+function entriesFor(text: string) {
+  return spellings(text).filter(entry => entry[1]);
 }
-const readingOf = (entry: Entry) => hira(entry[1].map(p => p[1] ?? p[0]).join(''));
-
 /** The JMdict gloss of a word with kanji: for this reading, or the one gloss all its readings share; else null. */
 export function japaneseJmdictGloss(text: string, reading?: string | null): string | null {
 	const options = entriesFor(text);
 	if (!options.length) return null;
-	const matching = reading ? options.find(o => readingOf(o) === hira(reading)) : undefined;
-	if (matching) return matching[2]!;
-	return options.every(o => o[2] === options[0]![2]) ? options[0]![2]! : null;
+	const matching = reading ? options.find(o => hira(o[0].map(p => p[1] ?? p[0]).join('')) === hira(reading)) : undefined;
+	if (matching) return matching[1]!;
+	return options.every(o => o[1] === options[0]![1]) ? options[0]![1]! : null;
 }
 
 /** Whether JMdict has an English gloss for this text as one word (a spelling with kanji, or a kana form). */

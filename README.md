@@ -33,6 +33,8 @@ npm test
 
 ## Dictionary readings and alignment
 
+The build indexes the checked-in JMdict data by spelling and aligned reading fragment. Node loads the relevant sections on demand. Browser bundlers use the compact dictionary through the package’s browser mapping. After refreshing JMdict, run `npm run build` to regenerate the Node index.
+
 Japanese word readings use Kuromoji/Kuroshiro first, then exact complete-word matches from the bundled [JMdictFurigana](https://github.com/Doublevil/JmdictFurigana) resource. It supplies dictionary readings together with their character spans. The resolver preserves lexical token boundaries and glosses; it skips ambiguous alternatives unless the current reading matches one, and never splits indivisible multi-kanji readings. Existing color, symbol, counter and other handwritten treatments remain in place and authoritative.
 
 `resolveJapaneseReadings(tokens, protectedText?)` can also repair cached annotations without re-tokenizing them. Use `protectedText` for any caller-owned manually verified word or character readings. Built-in protected readings also apply to cached annotations and `spellTokens`. Known isolated-character readings are retained; missing ones can now be recovered when the dictionary offers an unambiguous reading.

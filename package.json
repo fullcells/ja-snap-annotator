@@ -6,6 +6,9 @@
   "license": "CC-BY-NC-SA-4.0",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "browser": {
+    "./dist/readings/jmdict-index.js": "./dist/readings/jmdict-index-browser.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -24,9 +27,9 @@
     "snapshot:update": "node scripts/export-japanese-sb-words.mjs",
     "snapshot:update:if-configured": "node scripts/export-japanese-sb-words.mjs --if-configured",
     "prebuild": "npm run snapshot:update:if-configured",
-    "build": "tsc -p tsconfig.json",
+    "build": "node scripts/build-japanese-index.mjs && tsc -p tsconfig.json",
     "prepare": "npm run build",
-    "dev": "tsc -p tsconfig.json --watch",
+    "dev": "node scripts/build-japanese-index.mjs && tsc -p tsconfig.json --watch",
     "test": "npm run build && node --test test/*.test.cjs",
     "readings:update": "node scripts/import-jmdict-furigana.mjs",
     "glosses:update": "node --max-old-space-size=6144 scripts/import-jmdict-glosses.mjs",
