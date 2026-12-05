@@ -1471,11 +1471,71 @@ exports.getStrType = function (str) {
 };
 
 /**
+ * Split dictionary tokens that contain the katakana middle dot (・) into the parts around it and a
+ * separate "・" symbol token.
+ *
+ * Kuromoji knows some multi-part names as single entries whose reading omits the dot, e.g.
+ * アンティグア・バーブーダ → アンティグアバーブーダ. The kana-only branch of convert() indexes the
+ * reading by surface position, so every character after the dot was misread and the last read past
+ * the end of the reading and threw. Splitting keeps readings aligned and matches how a dot that
+ * Kuromoji already separates is treated (a non-word between two words).
+ *
+ * @param {Object[]} tokens Kuromoji tokens
+ * @return {Object[]} Tokens with each middle dot as its own token
+ */
+exports.splitMiddleDotTokens = function (tokens) {
+		const DOT = "・";
+		const out = [];
+		for (const token of tokens) {
+				const surface = token.surface_form;
+				if (!surface || surface === DOT || !surface.includes(DOT)) {
+						out.push(token);
+						continue;
+				}
+				const parts = surface.split(DOT);
+				const splitReading = (value) => {
+						if (!value || value === "*") return null;
+						// Readings that keep the dot split at it; readings that drop it split by part length (kana only).
+						if (value.includes(DOT)) {
+								const pieces = value.split(DOT);
+								return pieces.length === parts.length ? pieces : null;
+						}
+						if (value.length !== parts.join("").length || !parts.every((part) => [...part].every(exports.isKana))) return null;
+						const pieces = [];
+						let at = 0;
+						for (const part of parts) {
+								pieces.push(value.slice(at, at + part.length));
+								at += part.length;
+						}
+						return pieces;
+				};
+				const readings = splitReading(token.reading);
+				const pronunciations = splitReading(token.pronunciation) || readings;
+				parts.forEach((part, index) => {
+						if (index > 0) {
+								out.push({ ...token, surface_form: DOT, reading: DOT, pronunciation: DOT, pos: "記号", pos_detail_1: "一般", basic_form: DOT });
+						}
+						if (!part) return;
+						// Without an aligned reading, the patch below derives one from a kana surface.
+						out.push({
+								...token,
+								surface_form: part,
+								basic_form: part,
+								reading: readings ? readings[index] : undefined,
+								pronunciation: pronunciations ? pronunciations[index] : undefined,
+						});
+				});
+		}
+		return out;
+};
+
+/**
  * Patch tokens for conversion
  * @param {Object} tokens Given tokens
  * @return {Object} Patched tokens
  */
 exports.patchTokens = function (tokens) {
+		tokens = exports.splitMiddleDotTokens(tokens);
 		// patch for token structure
 		for (let cr = 0; cr < tokens.length; cr++) {
 				if (exports.hasJapanese(tokens[cr].surface_form)) {

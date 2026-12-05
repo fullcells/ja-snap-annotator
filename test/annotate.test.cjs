@@ -74,3 +74,25 @@ test('forced refresh sends the local snapshot version and requests server revali
 		global.fetch = originalFetch;
 	}
 });
+
+test('reads names whose dictionary entry spans a middle dot', async () => {
+	// Kuromoji knows these as single entries whose reading omits the "・"; that misaligned
+	// every reading after the dot and threw at the end of the name.
+	const cases = {
+		'アンティグア・バーブーダ': 'あんてぃぐあばーぶーだ',
+		'ボスニア・ヘルツェゴビナ': 'ぼすにあへるつぇごびな',
+		'サントメ・プリンシペ': 'さんとめぷりんしぺ',
+		'トリニダード・トバゴ': 'とりにだーどとばご',
+	};
+	for (const [name, reading] of Object.entries(cases)) {
+		const tokens = await annotate(name);
+		assert.equal(tokens.map(token => token.text).join(''), name);
+		const parts = tokens.flatMap(token => token.phoneticToken ?? []);
+		const dots = parts.filter(([chars]) => chars === '・');
+		for (const [, spelling] of dots) assert.ok(!spelling || spelling === '・', `${name}: the dot has no reading of its own`);
+		const kana = parts.filter(([chars]) => chars !== '・');
+		assert.equal(kana.map(([chars]) => chars).join(''), name.replace('・', ''), `${name}: every character keeps its own part`);
+		assert.equal(kana.map(([, spelling]) => spelling).join(''), reading, `${name}: readings stay aligned after the dot`);
+		for (const token of tokens.filter(token => token.text === '・')) assert.equal(token.isWord, 0);
+	}
+});
