@@ -4,6 +4,8 @@ import { spellings } from './jmdict-index';
 import { reviewedJapaneseReadings } from './reviewed-readings';
 import { repairMissingJapaneseReadings } from './repair-missing-readings';
 import { splitReviewedJapaneseGroups } from './group-splits';
+/** Groups read two ways, mapped to the everyday reading to prefer when the dictionary offers it. */
+const everydayGroupReadings: Record<string, string> = { '日本': 'にほん' };
 export { default as japaneseReadingSource } from './jmdict-furigana-source.json';
 
 const hira = (s: string) => s.normalize('NFKC').replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
@@ -46,7 +48,10 @@ export function resolveJapaneseReadings(tokens: AnnotatedToken[], protectedText:
       if (!options.length) continue;
       const currentReading = tokens.slice(start, end + 1).flatMap(t => t.phoneticToken ?? [[t.text]]).map(p => hira(p[1] ?? p[0])).join('');
       const matching = options.find(parts => parts.map(p => hira(p[1] ?? p[0])).join('') === currentReading);
-      const selected = matching ?? (options.length === 1 ? options[0] : undefined);
+      // Where the dictionary lists both, the everyday reading of a group wins (日本人 にほんじん over にっぽんじん);
+      // a word it lists only as にっぽん keeps that reading.
+      const everyday = options.find(parts => parts.some(([chars, reading]) => reading !== undefined && everydayGroupReadings[chars] === hira(reading)));
+      const selected = everyday ?? matching ?? (options.length === 1 ? options[0] : undefined);
       if (!selected) continue; // Never pick the first of several plausible readings.
       // Split self-reading kana so existing lexical boundaries remain possible;
       // indivisible multi-kanji readings stay together.

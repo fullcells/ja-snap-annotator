@@ -55,8 +55,12 @@ test('standalone spelling uses the same dictionary and built-in protections', as
 test('reviewed groups such as 日本 are read per character',async()=>{
  const parts=async text=>(await annotate(text,{latestSBWords:[]})).flatMap(t=>t.phoneticToken??[]);
  assert.deepEqual(await parts('日本語'),[['日','に'],['本','ほん'],['語','ご']]);
- assert.deepEqual(await parts('日本'),[['日','にっ'],['本','ぽん']]);
+ // Japan on its own is the everyday にほん, not Kuromoji's formal にっぽん.
+ assert.deepEqual(await parts('日本'),[['日','に'],['本','ほん']]);
+ // Cached annotations move to the everyday reading too.
+ assert.deepEqual(resolveJapaneseReadings([{text:'日本',isWord:1,phoneticToken:[['日本','にっぽん']]}])[0].phoneticToken,[['日','に'],['本','ほん']]);
  assert.deepEqual(resolveJapaneseReadings([{text:'日本画',isWord:1,phoneticToken:[['日本','にほん'],['画','が']]}])[0].phoneticToken,[['日','に'],['本','ほん'],['画','が']]);
+ assert.deepEqual(await parts('日本人'),[['日','に'],['本','ほん'],['人','じん']]);
  // True jukujikun stay whole.
  assert.deepEqual(await parts('今日'),[['今日','きょう']]);
 });
