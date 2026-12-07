@@ -31,6 +31,10 @@ npm test
 
 `npm run snapshot:update` regenerates the bundled snapshot when the Supabase URL and anon/service key environment variables are present. Normal builds retain the checked-in snapshot when they are not configured.
 
+## Place names
+
+`getSnapshotPlaceNames()` returns country and place names keyed by ISO 3166-1 alpha-2 code, such as `NZ → { local: "ニュージーランド", english: "New Zealand" }`. They come from `words2` rows whose `word_lang` is `iso3166` (the code is the `word`), bundled with the snapshot, so apps name places offline without keeping their own lists. The matching `en → ja` rows (`New Zealand → ニュージーランド`) mark the preferred form where `words2` holds several ja words for one place. Fix a name in `words2`, then refresh the snapshot and release.
+
 ## Dictionary readings and alignment
 
 The build indexes the checked-in JMdict data by spelling and aligned reading fragment. Node loads the relevant sections on demand. Browser bundlers use the compact dictionary through the package’s browser mapping. After refreshing JMdict, run `npm run build` to regenerate the Node index.

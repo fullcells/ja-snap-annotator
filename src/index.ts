@@ -9,6 +9,9 @@ export {
 } from './annotator/annotate';
 export {
 	getSnapshotJapaneseSBWords,
+	getSnapshotPlaceNames,
+	placeNamesFromRows,
+	type PlaceNames,
 	refreshJapaneseSBWordsSnapshot,
 	type JapaneseSBWords,
 	type JapaneseSBWordsSnapshot,

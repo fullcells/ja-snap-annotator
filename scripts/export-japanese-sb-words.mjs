@@ -60,6 +60,10 @@ async function fetchDirection(wordLang, glossLang) {
 const rows = (await Promise.all([
 	fetchDirection('ja', 'en'),
 	fetchDirection('en', 'ja'),
+	// Place names keyed by ISO 3166-1 alpha-2 code (word_lang 'iso3166', word 'NZ'),
+	// in ja and in English, so apps can name a country without matching glosses.
+	fetchDirection('iso3166', 'ja'),
+	fetchDirection('iso3166', 'en'),
 ])).flat().sort((a, b) => a.id - b.id);
 const version = createHash('sha256').update(JSON.stringify(rows)).digest('hex');
 const outputPath = resolve(projectDirectory, 'src/snapshot/japanese-sb-words.snapshot.json');

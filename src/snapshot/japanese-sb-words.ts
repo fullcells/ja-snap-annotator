@@ -153,6 +153,44 @@ export async function getSnapshotJapaneseSBWords(): Promise<JapaneseSBWords> {
 	return activeSnapshot.rows;
 }
 
+/** A place's names from words2: its ja name and its English name. */
+export type PlaceNames = { local: string; english: string };
+
+/** words2 lists a place by its ISO 3166-1 alpha-2 code under this word_lang (word 'NZ'). */
+const PLACE_CODE_LANG = 'iso3166';
+
+// One gloss per code and language: a human-verified row first, then the earliest.
+function preferredPlaceGloss(rows: JapaneseSBWords): string | undefined {
+	return [...rows].sort((a, b) => Number(b.is_human_verified) - Number(a.is_human_verified) || a.id - b.id)[0]?.gloss;
+}
+
+/** Place names keyed by ISO code, from rows such as `iso3166 NZ → ja ニュージーランド` and `iso3166 NZ → en New Zealand`. */
+export function placeNamesFromRows(rows: JapaneseSBWords): Map<string, PlaceNames> {
+	const byCode = new Map<string, { local: JapaneseSBWords; english: JapaneseSBWords }>();
+	for (const row of rows) {
+		if (row.word_lang !== PLACE_CODE_LANG || (row.gloss_lang !== 'ja' && row.gloss_lang !== 'en')) continue;
+		const entry = byCode.get(row.word) ?? { local: [], english: [] };
+		(row.gloss_lang === 'en' ? entry.english : entry.local).push(row);
+		byCode.set(row.word, entry);
+	}
+	const names = new Map<string, PlaceNames>();
+	for (const [code, entry] of byCode) {
+		const local = preferredPlaceGloss(entry.local);
+		const english = preferredPlaceGloss(entry.english);
+		if (local && english) names.set(code, { local, english });
+	}
+	return names;
+}
+
+/**
+ * Country and place names keyed by ISO 3166-1 alpha-2 code ("NZ" → { local: "ニュージーランド", english: "New Zealand" }).
+ * A refreshed copy without place rows falls back to the bundled snapshot's.
+ */
+export async function getSnapshotPlaceNames(): Promise<Map<string, PlaceNames>> {
+	const names = placeNamesFromRows(await getSnapshotJapaneseSBWords());
+	return names.size ? names : placeNamesFromRows(bundledSnapshot.rows);
+}
+
 // Consumers may call this with force=true for a user-facing "refresh" action.
 // Automatic calls are conditional and at most daily; failures retain local data.
 export async function refreshJapaneseSBWordsSnapshot({
