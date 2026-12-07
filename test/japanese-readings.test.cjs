@@ -52,3 +52,11 @@ test('standalone spelling uses the same dictionary and built-in protections', as
  const protectedParts=[{text:'緑色',isWord:1,phoneticToken:[['緑','みどり'],['色','いろ']]}];
  assert.deepEqual(resolveJapaneseReadings(protectedParts),protectedParts);
 });
+test('reviewed groups such as 日本 are read per character',async()=>{
+ const parts=async text=>(await annotate(text,{latestSBWords:[]})).flatMap(t=>t.phoneticToken??[]);
+ assert.deepEqual(await parts('日本語'),[['日','に'],['本','ほん'],['語','ご']]);
+ assert.deepEqual(await parts('日本'),[['日','にっ'],['本','ぽん']]);
+ assert.deepEqual(resolveJapaneseReadings([{text:'日本画',isWord:1,phoneticToken:[['日本','にほん'],['画','が']]}])[0].phoneticToken,[['日','に'],['本','ほん'],['画','が']]);
+ // True jukujikun stay whole.
+ assert.deepEqual(await parts('今日'),[['今日','きょう']]);
+});

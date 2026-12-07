@@ -3,6 +3,7 @@ import type { AnnotatedToken, PhoneticToken } from '../types';
 import { spellings } from './jmdict-index';
 import { reviewedJapaneseReadings } from './reviewed-readings';
 import { repairMissingJapaneseReadings } from './repair-missing-readings';
+import { splitReviewedJapaneseGroups } from './group-splits';
 export { default as japaneseReadingSource } from './jmdict-furigana-source.json';
 
 const hira = (s: string) => s.normalize('NFKC').replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
@@ -72,5 +73,6 @@ export function resolveJapaneseReadings(tokens: AnnotatedToken[], protectedText:
     });
     start = chosen.end;
   }
-  return repairMissingJapaneseReadings(output, isProtected);
+  // Reviewed groups that divide per character (日本 に + ほん) are split last, after every source has had its say.
+  return splitReviewedJapaneseGroups(repairMissingJapaneseReadings(output, isProtected), isProtected);
 }
