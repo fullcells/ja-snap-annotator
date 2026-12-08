@@ -76,6 +76,7 @@ Particles and a few common words take their sense from the words around them, de
 - **に by its verb:** on before 乗る (電車に乗ります); to before verbs of motion (行く, 来る, 帰る, 曲がる …) and of telling (聞く, 教える, 連絡する …); per between a period and a count (週に一回, and 月 there is month).
 - **と with** between a noun and a verb of doing something together (誰と旅行したい, 人と会う, 友達と一緒に).
 - **でも -ever** after a question word (どの席でも, 何でも).
+- **ね by its place:** closing a clause it is right? (いいですね, 始めますね, いいねえ); opening a sentence it is hey (ね、聞いて, ねえ、ちょっと, あのね). Kuromoji tags both as sentence-final particles, so position decides.
 - **Words:** 聞く after に is ask (人に聞きます); よく before a verb of knowing is well (よく知りません); 中 read ちゅう as a suffix is during (旅行中); この/その/あの辺 is area; 困った before とき/時/場合 is in trouble.
 
 Underfit on purpose: a rule changes a gloss only on that explicit evidence, and everything else keeps the gloss it had. A fragment without its verb (家族と) and に after a time or adverbial word (前に, ときに, 一緒に, 3時に) are left alone. A sense that is wrong in every context belongs in the words2 row instead (方角 is glossed direction there, not angle; 乗り場 boarding area, not station).

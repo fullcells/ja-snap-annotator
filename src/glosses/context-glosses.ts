@@ -99,6 +99,20 @@ export function applyJapaneseContextGlosses(tokens: AnnotatedToken[], morphemes:
 				if (out[index - 1]?.text === '晩' && reading === 'じゅう') token.gloss = 'throughout';
 				return;
 			}
+			case 'ね':
+			case 'ねえ':
+			case 'ねぇ': {
+				// Kuromoji tags ね as a sentence-final particle wherever it stands, so its place decides the sense:
+				// closing a clause (いいですね, 始めますね, いいねえ) it asks agreement, right?; opening a sentence
+				// (ね、聞いて, ねえ、ちょっと, あのね) it calls out, hey. After a lone 、 it is left alone.
+				const m = startingAt(starts[index]);
+				if (m?.pos !== '助詞' && m?.pos !== '感動詞') return;
+				const previous = before(index);
+				const opens = !previous || ['フィラー', '感動詞'].includes(previous.pos) || (previous.pos === '記号' && previous.pos_detail_1 !== '読点');
+				if (opens) token.gloss = 'hey';
+				else if (previous.pos !== '記号') token.gloss = 'right?';
+				return;
+			}
 			case '辺': {
 				if (['この', 'その', 'あの'].includes(out[index - 1]?.text ?? '')) token.gloss = 'area';   // この辺: this area
 				return;

@@ -168,6 +168,17 @@ test('聞く after に: ask; よく before knowing: well; 旅行中: during; こ
 	assert.equal(await gloss('駅で困ったとき、誰に聞きますか。', '困った'), 'in trouble');
 });
 
+test('ね closing a clause is right?; opening a sentence it is hey', async () => {
+	const glosses = async text => (await annotate(text)).filter(t => /^ね[えぇ]?$/.test(t.text)).map(t => t.gloss);
+	assert.deepEqual(await glosses('いいですね、今始めますね :)'), ['right?', 'right?']);
+	assert.deepEqual(await glosses('きれいだね。'), ['right?']);
+	assert.deepEqual(await glosses('いいねえ'), ['right?']);
+	assert.deepEqual(await glosses('ね、聞いて'), ['hey']);
+	assert.deepEqual(await glosses('ねえ、ちょっと'), ['hey']);
+	assert.deepEqual(await glosses('ねぇ、どこ行くの'), ['hey']);
+	assert.deepEqual(await glosses('疲れた。ね、帰ろう'), ['hey']);
+});
+
 // Context readings (src/readings/context-readings.ts)
 const readingOf = async (text, word) => (await token(text, word))?.phoneticToken.map(p => p[1] ?? p[0]).join('');
 test('間 on its own is あいだ; as a suffix or inside a word it keeps its reading', async () => {
