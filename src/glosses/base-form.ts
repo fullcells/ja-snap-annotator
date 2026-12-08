@@ -57,11 +57,15 @@ export function applyJapaneseBaseFormGlosses(
 		const start = at, end = at + token.text.length;
 		at = end;
 		if (!token.isWord || token.gloss || !JAPANESE.test(token.text)) { out.push(token); continue; }
-		const own = ms.filter(m => m.start >= start && m.end <= end);
-		// exactly this token's morphemes, starting with a verb or an adjective
-		if (!own.length || own[0].start !== start || own[own.length - 1].end !== end || !CONTENT_POS.has(own[0].pos)) { out.push(token); continue; }
+		const all = ms.filter(m => m.start >= start && m.end <= end);
+		// exactly this token's morphemes, starting with a verb or an adjective, or a phrase joined from a words2 row and
+		// ending in one (気になってて: 気 + に + the verb, glossed by 気になる)
+		if (!all.length || all[0].start !== start || all[all.length - 1].end !== end) { out.push(token); continue; }
+		const headAt = CONTENT_POS.has(all[0].pos) ? 0 : all.findIndex((m, i) => i > 0 && CONTENT_POS.has(m.pos) && m.pos_detail_1 === '自立');
+		if (headAt < 0) { out.push(token); continue; }
+		const own = all.slice(headAt), lead = token.text.slice(0, own[0].start - start);
 		const base = own[0].basic_form;
-		const baseGloss = base && base !== '*' && base !== token.text ? glossOf(base) : null;
+		const baseGloss = base && base !== '*' && lead + base !== token.text ? glossOf(lead + base) : null;
 		if (!baseGloss) { out.push(token); continue; }
 		// a significant ending inside the token: root + ending, each glossed
 		const ending = own.findIndex((m, i) => i > 0 && ENDING_POS.has(m.pos) && SIGNIFICANT_ENDINGS.has(m.basic_form));

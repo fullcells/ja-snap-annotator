@@ -67,6 +67,8 @@ Kuromoji splits more finely than a learner reads (あり + ます, 路面 + 電�
 - **JMdict** contributes nouns only: compounds and broken kana words (路面電車, のりば).
 - **Numbers** belong to the numbers treatment: kanji numerals are one number (十 + 一 → 十一), 何 + counter is one question word (何回, 何分), and other counters stay separate tokens with counting readings (3 + 羽, 一 + 冊 いっさつ).
 
+A words2 row also joins its **inflected forms**: when the last piece is one inflected verb or adjective, the span's dictionary form (the text before it plus its basic form) is looked up, so 気 + に + なってて, 気 + に + なり and 背 + が + 高かった join by the rows 気になる and 背が高い and take their gloss (気になってて curious; 気になら + ない curious + not). So a phrase needs one row, in its dictionary form, not one per inflection (役に立ち, 役に立って). Only words2 rows join this way: JMdict lists transparent expressions too (絵を描く, 雨が降る), which learners read word by word.
+
 This replaced the hand-written regroup list ("BRUTE MERGE"). To make something one token, add a words2 row for it; to split something that Kuromoji joins, use `tokenSplits` in `src/annotator/annotate.ts`.
 
 ## Grammatical context glosses

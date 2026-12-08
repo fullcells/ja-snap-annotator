@@ -64,6 +64,24 @@ function joinable(ms: Morpheme[], mode: 'jmdict' | 'words2' | 'row'): boolean {
 	});
 }
 
+/** Morphemes that only inflect the verb or adjective before them: なっ + て + て, なり (+ ます is its own token), 高かっ + た. */
+const isInflection = (m: Morpheme) => m.pos === '助動詞' || (m.pos === '動詞' && m.pos_detail_1 === '非自立')
+	|| (m.pos === '助詞' && m.pos_detail_1 === '接続助詞' && WORD_ENDINGS.has(m.surface_form));
+
+/**
+ * The dictionary form of a span of tokens whose last token is one inflected verb or adjective: the text before it plus
+ * its basic form (気 + に + なってて → 気になる, 背 + が + 高かった → 背が高い), or null.
+ */
+function dictionaryForm(text: string, start: number, lastStart: number, end: number, ms: (Morpheme & { start: number; end: number })[]): string | null {
+	const last = ms.filter(m => m.start >= lastStart && m.end <= end);
+	const head = last[0];
+	if (!head || head.start !== lastStart || last[last.length - 1]!.end !== end) return null;
+	if (!['動詞', '形容詞'].includes(head.pos) || head.pos_detail_1 !== '自立' || !head.basic_form || head.basic_form === '*') return null;
+	if (!last.slice(1).every(isInflection)) return null;
+	const form = text.slice(start, lastStart) + head.basic_form;
+	return form === text.slice(start, end) ? null : form;
+}
+
 /**
  * Join adjacent word tokens whose joined text is a words2 row, or a JMdict noun.
  * @param tokens       annotated tokens (no glosses yet)
@@ -74,6 +92,10 @@ function joinable(ms: Morpheme[], mode: 'jmdict' | 'words2' | 'row'): boolean {
  * @param isWords2Row  whether words2 has a JA→EN row for exactly this text
  * @param isJmdictWord whether JMdict has a glossed word for a text
  * @param isOneMorpheme whether Kuromoji reads a text on its own as a single morpheme
+ *
+ * A words2 row also joins its inflected forms: the span's dictionary form (the text before its last token plus that
+ * token's basic form) is the row (気になってて and 気になり by 気になる, 背が高かった by 背が高い). The base-form fallback
+ * then glosses the joined token by the row.
  *
  * A words2 row with a particle at either end joins only when Kuromoji also splits it on its own (に + は, の + 上,
  * と + は). When Kuromoji knows the row as one word (では and でも as conjunctions, なるほど, 時に, もの, すると, いるか
@@ -104,7 +126,8 @@ export function mergeJapaneseDictionaryWords(
 				const edgeParticle = own[0]?.pos === '助詞' || own[own.length - 1]?.pos === '助詞';
 				const known = (isWords2Word(joined) && joinable(own, 'words2')) || (isJmdictWord(joined) && joinable(own, 'jmdict'))
 					|| (isWords2Row(joined) && joinable(own, 'row') && !(edgeParticle && isOneMorpheme(joined)));
-				if (!known) continue;
+				const form = known ? null : dictionaryForm(text, start, starts[j]!, end, ms);
+				if (!known && !(form && isWords2Word(form) && joinable(own, 'words2'))) continue;
 				const phonetic: PhoneticToken = tokens.slice(i, j + 1).flatMap(t => t.phoneticToken ?? [[t.text]]);
 				out.push({ ...tokens[i]!, text: joined, isWord: 1, phoneticToken: phonetic });
 				i = j;

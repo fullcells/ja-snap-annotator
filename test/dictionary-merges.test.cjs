@@ -26,6 +26,16 @@ test('verb and auxiliary chains words2 knows are joined without a list entry', a
 	assert.ok((await texts('駅はどこですか')).includes('ですか')); // か tagged 副助詞／並立助詞／終助詞
 });
 
+test('a words2 row joins its inflected forms, glossed by the row', async () => {
+	const glossed = async text => (await annotate(text)).map(t => t.text + '=' + (t.gloss ?? ''));
+	assert.ok((await glossed('すごく気になってて、')).includes('気になってて=curious'));
+	assert.deepEqual((await glossed('気になります')), ['気になり=curious', 'ます=(polite)']);
+	assert.deepEqual((await glossed('気にならない')), ['気になら=curious', 'ない=not']);
+	assert.ok((await glossed('毎朝歯を磨いて')).includes('歯を磨いて=brush teeth'));
+	// only where the text before the verb is the row's: 天気 + に + なる is not 気になる
+	assert.deepEqual(await texts('天気になる'), ['天気', 'に', 'なる']);
+});
+
 test('EN→JA rows are translations, not units: they never join tokens', async () => {
 	const row = (id, word_lang, word, gloss, gloss_lang) => ({id, word_lang, word, gloss, gloss_lang, is_core: true, is_human_verified: true, created_at: '2026-12-08T00:00:00Z'});
 	const latestSBWords = [row(1, 'ja', 'どこ', 'where', 'en'), row(2, 'ja', 'ですか', 'is ?', 'en'), row(3, 'en', 'where is it', 'どこですか', 'ja')];
