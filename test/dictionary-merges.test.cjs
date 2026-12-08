@@ -14,6 +14,19 @@ test('compounds Kuromoji splits are one word, with a whole-word gloss and readin
 	assert.deepEqual((await token('タクシー乗り場', 'タクシー乗り場'))?.phoneticToken?.map(p => p[1] ?? p[0]).join(''), 'たくしーのりば');
 });
 
+test('the bundled Tokyo Tower entry is one word with an aligned reading, alone and in a sentence', async () => {
+	const expected = [['東', 'とう'], ['京', 'きょう'], ['タ', 'た'], ['ワ', 'わ'], ['ー', 'ー']];
+	for (const [input, words] of [
+		['東京タワー', ['東京タワー']],
+		['東京タワーに行きます。', ['東京タワー', 'に', '行き', 'ます', '。']],
+	]) {
+		const tokens = await annotate(input);
+		assert.deepEqual(tokens.map(t => t.text), words);
+		assert.equal(tokens[0].gloss, 'Tokyo Tower');
+		assert.deepEqual(tokens[0].phoneticToken, expected);
+	}
+});
+
 test('kana words Kuromoji breaks are joined back', async () => {
 	assert.equal((await token('バスのりば', 'のりば'))?.gloss, 'place for boarding vehicles'); // not のり seaweed + ば
 	assert.ok((await texts('みらい鉄道')).includes('みらい'));

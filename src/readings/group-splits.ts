@@ -7,6 +7,9 @@ import type { AnnotatedToken, PhoneticToken } from '../types';
  * true jukujikun such as 今日 きょう or 大人 おとな, which stay whole.
  */
 export const reviewedJapaneseGroupSplits: Record<string, Record<string, PhoneticToken>> = {
+  '東京': {
+    'とうきょう': [['東', 'とう'], ['京', 'きょう']],
+  },
   '日本': {
     'にほん': [['日', 'に'], ['本', 'ほん']],
     'にっぽん': [['日', 'にっ'], ['本', 'ぽん']],
