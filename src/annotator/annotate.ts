@@ -227,7 +227,9 @@ export async function annotate(text: string, options: JapaneseAnnotateOptions = 
 	// Join pieces whose joined text is a known unit: a words2 row or a JMdict noun (あり + ます, 背 + が + 高い, 路面 + 電車,
 	// のり + ば). This replaced the hand-written regroup list ("BRUTE MERGE").
 	const isOneMorpheme = (word: string) => kuroshiro._analyzer._analyzer.tokenize(word).length === 1; // Kuromoji's own reading
-	tokens = mergeJapaneseDictionaryWords(tokens, text, morphemes, word => words2Gloss(word) !== null, japaneseSBWordsHasRow(japaneseSBWords), isJapaneseJmdictWord, isOneMorpheme);
+	// Only JA→EN rows name units: EN→JA rows hold translations (where is it → どこですか, I → 私は), not tokens.
+	const isWords2Row = japaneseSBWordsHasRow(japaneseSBWords);
+	tokens = mergeJapaneseDictionaryWords(tokens, text, morphemes, isWords2Row, isWords2Row, isJapaneseJmdictWord, isOneMorpheme);
 	tokens = await resplitKnownTokens(tokens);
 	tokens = applyJapaneseNumberTokens(tokens);
 	tokens = resolveJapaneseReadings(tokens);

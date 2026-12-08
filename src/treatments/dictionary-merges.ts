@@ -69,7 +69,8 @@ function joinable(ms: Morpheme[], mode: 'jmdict' | 'words2' | 'row'): boolean {
  * @param tokens       annotated tokens (no glosses yet)
  * @param text         the annotated text (the tokens' texts joined)
  * @param morphemes    Kuromoji's morphemes for the same text
- * @param isWords2Word whether words2 glosses a text (JA→EN rows, or EN→JA rows read in reverse)
+ * @param isWords2Word whether words2 has a JA→EN row for a text (EN→JA rows hold translations, not units: where is it →
+ *                     どこですか must not join どこ + ですか)
  * @param isWords2Row  whether words2 has a JA→EN row for exactly this text
  * @param isJmdictWord whether JMdict has a glossed word for a text
  * @param isOneMorpheme whether Kuromoji reads a text on its own as a single morpheme

@@ -26,6 +26,12 @@ test('verb and auxiliary chains words2 knows are joined without a list entry', a
 	assert.ok((await texts('駅はどこですか')).includes('ですか')); // か tagged 副助詞／並立助詞／終助詞
 });
 
+test('EN→JA rows are translations, not units: they never join tokens', async () => {
+	const row = (id, word_lang, word, gloss, gloss_lang) => ({id, word_lang, word, gloss, gloss_lang, is_core: true, is_human_verified: true, created_at: '2026-12-08T00:00:00Z'});
+	const latestSBWords = [row(1, 'ja', 'どこ', 'where', 'en'), row(2, 'ja', 'ですか', 'is ?', 'en'), row(3, 'en', 'where is it', 'どこですか', 'ja')];
+	assert.deepEqual((await annotate('駅はどこですか', { latestSBWords })).map(t => t.text), ['駅', 'は', 'どこ', 'ですか']);
+});
+
 test('never across clause particles, numbers or counters; には is one token (its words2 row)', async () => {
 	assert.deepEqual(await texts('駅には'), ['駅', 'には']);
 	assert.ok((await texts('勉強すると')).includes('と')); // と joins clauses: not すると "then"

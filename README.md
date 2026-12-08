@@ -63,7 +63,7 @@ Reading data is derived from JMdict (© Jim Breen / EDRDG) and Doublevil's JMdic
 
 Kuromoji splits more finely than a learner reads (あり + ます, 路面 + 電車, のり + ば, 背 + が + 高い). After tokenization, adjacent tokens are joined into one when the joined text is a known unit (`src/treatments/dictionary-merges.ts`), longest match first, within limits read from Kuromoji's analysis:
 
-- **words2 rows** are the house lexicon of units: word forms (あります, ですか), compounds, phrases (背が高い, 歯を磨く, とは, の上, には), adverb phrases (どうやって) and names (ハリー・ポッター). So a row is also a promise: words2 should only hold units the annotator may show as one token (not 私は or 前に). A row with a particle at either end joins only when Kuromoji also splits it on its own; では, でも, なるほど and もの are single words to Kuromoji, so a split で + は in text stays two tokens.
+- **words2 rows** (JA→EN only) are the house lexicon of units: word forms (あります, ですか), compounds, phrases (背が高い, 歯を磨く, とは, の上, には), adverb phrases (どうやって) and names (ハリー・ポッター). So a row is also a promise: words2 should only hold units the annotator may show as one token (not 私は or 前に). EN→JA rows are translations (where is it → どこですか, I → 私は) and never join tokens; they still supply a gloss, read in reverse, for a token that is already whole. A row with a particle at either end joins only when Kuromoji also splits it on its own; では, でも, なるほど and もの are single words to Kuromoji, so a split で + は in text stays two tokens.
 - **JMdict** contributes nouns only: compounds and broken kana words (路面電車, のりば).
 - **Numbers** belong to the numbers treatment: kanji numerals are one number (十 + 一 → 十一), 何 + counter is one question word (何回, 何分), and other counters stay separate tokens with counting readings (3 + 羽, 一 + 冊 いっさつ).
 
