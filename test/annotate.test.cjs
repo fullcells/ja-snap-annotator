@@ -75,6 +75,18 @@ test('forced refresh sends the local snapshot version and requests server revali
 	}
 });
 
+test('refreshes from lingoprocessor-v20 on Cloud Run by default', async () => {
+	const originalFetch = global.fetch;
+	let requestedUrl;
+	global.fetch = async (url) => { requestedUrl = new URL(url); return { status: 304 }; };
+	try {
+		await refreshJapaneseSBWordsSnapshot({ force: true });
+		assert.equal(requestedUrl.origin + requestedUrl.pathname, 'https://lingoprocessor-v20-mnykwbetrq-uc.a.run.app/api/japanese-sb-words');
+	} finally {
+		global.fetch = originalFetch;
+	}
+});
+
 test('reads names whose dictionary entry spans a middle dot', async () => {
 	// Kuromoji knows these as single entries whose reading omits the "・"; that misaligned
 	// every reading after the dot and threw at the end of the name.
