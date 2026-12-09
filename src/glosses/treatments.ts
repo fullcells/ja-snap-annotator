@@ -174,7 +174,17 @@ export function applyJapaneseGlossTreatments(annotatedTokens: AnnotatedToken[]):
 			case "窓口": if (isTransit) token.gloss = "ticket counter"; break;               // 駅の窓口
 			case "前": if (previous === "の") token.gloss = "front"; else if (afterTime(index)) token.gloss = "before"; break; // 駅の前, 5分前
 			case "先": if (next === "に") token.gloss = "first"; else if (previous === "の" || previous === "その") token.gloss = "ahead"; break; // 先に着く
-			case "着": if (afterTime(index)) token.gloss = "arrival"; break;                  // 08:13着, 9時50分着
+			case "着": {
+				const preceding = tokens.slice(0, index).map(part => part.text).join("");
+				// Times printed with or without spaces are followed by the timetable suffix ちゃく.
+				if (/[0-9０-９]{1,2}(?:[:：][0-9０-９]{2}|時(?:[0-9０-９]{1,2}分)?)\s*$/u.test(preceding)) {
+					token.gloss = "arrival";
+					token.phoneticToken = [["着", "ちゃく"]];
+				} else if (token.phoneticToken?.[0]?.[1] === "き") {
+					token.gloss = "wear"; // 服を着ます
+				}
+				break;
+			}
 			case "より":                                    // 9時より (from); 平日より少ない (than); より高い keeps "more"
 				if (afterTime(index)) token.gloss = "from";
 				else if (tokens[index - 1]?.isWord && !PARTICLES.has(previous)) token.gloss = "than";

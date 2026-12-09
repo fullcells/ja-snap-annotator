@@ -12,7 +12,6 @@ const japaneseGlossOverrides: Record<string, string> = {
 	"いただけ":"can receive",
 	"頂け":"can receive",
 	"ごめんなさい":"sorry",
-	"着":"wear",
 	"その":"that",
 	"する":"do",
 	"して":"do",

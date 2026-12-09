@@ -92,7 +92,6 @@ test('transit and direction senses, only in their context', async () => {
 	assert.equal(await gloss('バスは各駅の前から出ます', '前'), 'front');
 	assert.equal(await gloss('5分前に着きます', '前'), 'before');
 	assert.equal(await gloss('高田に先に着くのは', '先'), 'first');
-	assert.equal(await gloss('08:13着', '着'), 'arrival');
 	assert.equal(await gloss('平日より電車が少ないです', 'より'), 'than');
 	assert.equal(await gloss('9時より営業します', 'より'), 'from');
 	assert.notEqual(await gloss('通常、より高品質です', 'より'), 'than'); // より before an adjective: more
@@ -108,6 +107,17 @@ test('transit and direction senses, only in their context', async () => {
 	assert.equal(await gloss('電車の線路', '線路'), 'track');
 	assert.equal(await gloss('レ＝通過（この駅には止まりません）', 'レ'), 'passes (timetable mark)');
 	assert.notEqual(await gloss('ド・レ・ミ', 'レ'), 'passes (timetable mark)');
+});
+
+test('着 uses its dictionary gloss alone and the sense and reading supplied by context', async () => {
+	assert.equal(await gloss('着', '着'), 'wear / arrive');
+	for (const timetable of ['08:13着', '10:05 着', '１０：００ 着', '9時50分着', '１０時３０分　着']) {
+		const arrival = await token(timetable, '着');
+		assert.equal(arrival.gloss, 'arrival', timetable);
+		assert.deepEqual(arrival.phoneticToken, [['着', 'ちゃく']], timetable);
+	}
+	assert.equal(await gloss('服を着ます', '着'), 'wear');
+	assert.equal(await gloss('駅に着きます', '着き'), 'arrive');
 });
 
 // Grammatical context (src/glosses/context-glosses.ts): fires only on explicit evidence; everything else keeps its gloss.
