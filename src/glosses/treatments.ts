@@ -155,9 +155,17 @@ export function applyJapaneseGlossTreatments(annotatedTokens: AnnotatedToken[]):
 	const VERB_ENDINGS = /^(ます|ますか|ません|ませんか|ました|ましょう|ましょうか|たい|たかった|なさい)/;
 	tokens.forEach((token, index) => {
 		if (token.text !== "行き") return;
+		const next = nextText(index) ?? "";
+		if (VERB_ENDINGS.test(next) || (["に","へ"].includes(prevText(index) ?? "") && /^[、,]$/.test(next))) {
+			token.gloss = "going";
+			return;
+		}
 		const previous = tokens[index - 1];
-		if (!previous?.isWord || PARTICLES.has(previous.text) || ["どうやって","何で","まっすぐ","歩いて"].includes(previous.text)) return;
-		if (VERB_ENDINGS.test(nextText(index) ?? "")) return;
+		if (!previous?.isWord || PARTICLES.has(previous.text)) {
+			if (PARTICLES.has(next)) token.gloss = "outbound trip";
+			return;
+		}
+		if (["どうやって","何で","まっすぐ","歩いて"].includes(previous.text)) return;
 		token.gloss = "bound for";
 	});
 
@@ -165,6 +173,8 @@ export function applyJapaneseGlossTreatments(annotatedTokens: AnnotatedToken[]):
 	const isTransit = TRANSIT.some(word => text.includes(word)) || ["乗り場","のりば","改札","きっぷ","切符","運賃"].some(word => text.includes(word));
 	const TIME = /^(?:[0-9０-９]+|時|分|日|月|年|時間|日間|週間|秒|ごろ)$/;
 	const afterTime = (index: number) => TIME.test(prevText(index) ?? "");
+	const followsClockTime = (index: number) => /[0-9０-９]{1,2}(?:[:：][0-9０-９]{2}|時(?:[0-9０-９]{1,2}分)?)\s*$/u
+		.test(tokens.slice(0, index).map(part => part.text).join(""));
 	tokens.forEach((token, index) => {
 		const previous = prevText(index) ?? "", next = nextText(index) ?? "";
 		switch (token.text) {
@@ -174,10 +184,10 @@ export function applyJapaneseGlossTreatments(annotatedTokens: AnnotatedToken[]):
 			case "窓口": if (isTransit) token.gloss = "ticket counter"; break;               // 駅の窓口
 			case "前": if (previous === "の") token.gloss = "front"; else if (afterTime(index)) token.gloss = "before"; break; // 駅の前, 5分前
 			case "先": if (next === "に") token.gloss = "first"; else if (previous === "の" || previous === "その") token.gloss = "ahead"; break; // 先に着く
+			case "発": if (followsClockTime(index) || ["時","分","何時"].includes(previous)) token.gloss = "departure"; break;
 			case "着": {
-				const preceding = tokens.slice(0, index).map(part => part.text).join("");
 				// Times printed with or without spaces are followed by the timetable suffix ちゃく.
-				if (/[0-9０-９]{1,2}(?:[:：][0-9０-９]{2}|時(?:[0-9０-９]{1,2}分)?)\s*$/u.test(preceding)) {
+				if (followsClockTime(index)) {
 					token.gloss = "arrival";
 					token.phoneticToken = [["着", "ちゃく"]];
 				} else if (token.phoneticToken?.[0]?.[1] === "き") {
@@ -217,6 +227,7 @@ export function applyJapaneseGlossTreatments(annotatedTokens: AnnotatedToken[]):
 	const applyNumberCounterGloss = (counterText: string, singularGloss: string, pluralGloss: string): void => {
 		tokens.forEach((token, index) => {
 			if (token.text !== counterText || index === 0) return;
+			if (counterText === "発" && followsClockTime(index)) return;
 			const previousToken = tokens[index - 1];
 			if (previousToken.text === "何") {
 				if (counterText !== "時") { // skip "何時"
@@ -233,6 +244,7 @@ export function applyJapaneseGlossTreatments(annotatedTokens: AnnotatedToken[]):
 		["時間", "hour", "hours"],
 		["歳", "year old", "years old"],
 		["本", "(long)", "(long)"],
+		["発", "shot", "shots"],
 
 		// Below are LLM-generated and haven't popped up yet - so only carefully enabling them.
 		["人", "(person)", "(people)"],

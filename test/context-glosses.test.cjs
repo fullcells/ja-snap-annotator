@@ -77,10 +77,20 @@ test('普通: local (train) in a transit context, the row elsewhere; 普通免�
 });
 
 test('行き after a place: bound for; 行きます stays the verb', async () => {
+	assert.equal(await gloss('行き', '行き'), 'bound for');
+	assert.equal(await gloss('行きはバスです。', '行き'), 'outbound trip');
 	assert.equal(await gloss('新町行きの電車', '行き'), 'bound for');
 	assert.equal(await gloss('どこ行きですか', '行き'), 'bound for');
-	for (const text of ['空港に行きます', 'どうやって行きますか', '行きたいです'])
-		assert.notEqual(await gloss(text, '行き'), 'bound for', text);
+	for (const text of ['空港に行きます', 'どうやって行きますか', '行きたいです', '病院に行き、治療を受けました。'])
+		assert.equal(await gloss(text, '行き'), 'going', text);
+});
+
+test('発 keeps its counting sense and the departure gloss after a time', async () => {
+	assert.equal(await gloss('発', '発'), 'departure');
+	for (const text of ['08:13発', '１０：００ 発', '9時50分発', '何時発'])
+		assert.equal(await gloss(text, '発'), 'departure', text);
+	assert.equal(await gloss('一発', '発'), 'shot');
+	assert.equal(await gloss('三発', '発'), 'shots');
 });
 
 test('transit and direction senses, only in their context', async () => {
