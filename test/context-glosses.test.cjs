@@ -210,3 +210,27 @@ test('間 on its own is あいだ; as a suffix or inside a word it keeps its rea
 	assert.equal(await readingOf('間に合いません', '間に合い'), 'まにあい');
 	assert.equal(await readingOf('昼間', '昼間'), 'ひるま');
 });
+
+test('retains the shared defaults while applying ticket, parking and speech context', async () => {
+	for (const [text, word, expected] of [
+		['うりば', 'うりば', 'sales area'],
+		['途中', '途中', 'partway'],
+		['きっぷうりば', 'うりば', 'ticket counter'],
+		['きっぷ売り場', '売り場', 'ticket counter'],
+		['チケットうりば', 'うりば', 'ticket counter'],
+		['チケット売り場', 'チケット売り場', 'ticket counter'],
+		['切符売り場で買う', '切符売り場', 'ticket counter'],
+		['チケットの売り場', '売り場', 'ticket counter'],
+		['食品売り場', '売り場', 'sales area'],
+		['とめる', 'とめる', 'to stop'],
+		['駐車場に車をとめます', 'とめ', 'park a vehicle'],
+		['駐車場に車を止めた', '止め', 'park a vehicle'],
+		['信号で車を止める', '止める', 'stop'],
+		['道順を聞けます', '聞け', 'ask'],
+		['名前を聞きます', '聞き', 'ask'],
+		['音楽を聞く', '聞く', 'listen'],
+		['物音を聞く', '聞く', 'hear'],
+		['「ありがとう」と言う', '言う', 'say'],
+		['犬は留まるように言われました', '言わ', 'tell'],
+	]) assert.equal(await gloss(text, word), expected, text);
+});

@@ -30,6 +30,7 @@ const PERIODS = new Set(['日', '週', '月', '年']);
 
 export function applyJapaneseContextGlosses(tokens: AnnotatedToken[], morphemes: JapaneseMorpheme[]): AnnotatedToken[] {
 	const spans: Span[] = morphemeSpans(morphemes);
+	const text = tokens.map(token => token.text).join('');
 	const out = tokens.map(token => ({ ...token }));
 	const starts: number[] = [];
 	let at = 0;
@@ -125,8 +126,28 @@ export function applyJapaneseContextGlosses(tokens: AnnotatedToken[], morphemes:
 			if (token.text === '困っ' && rest[0] !== 'た') return;
 			if (['とき', '時', '場合'].includes(next ?? '')) token.gloss = 'in trouble';
 		}
-		// 聞く after に: ask (人に聞きます, 誰に聞きますか). 音楽を聞きます keeps listen.
-		if (/^聞/.test(token.text) && startingAt(starts[index])?.basic_form === '聞く' && isParticle(index - 1, 'に')) token.gloss = 'ask';
+		const preceding = text.slice(0, starts[index]);
+		if (['うりば', '売り場', '売場'].includes(token.text) && /(?:きっぷ|切符|チケット)(?:の)?$/.test(preceding)) {
+			token.gloss = 'ticket counter';
+			return;
+		}
+		const base = startingAt(starts[index])?.basic_form;
+		const object = isParticle(index - 1, 'を') ? before(index - 1)?.surface_form : undefined;
+		if (/^聞/.test(token.text) && (base === '聞く' || base === '聞ける')) {
+			if (isParticle(index - 1, 'に') || (object && ['道順', '行き方', '名前'].includes(object))) {
+				token.gloss = 'ask';
+			} else if (object === '声' || object === '物音') {
+				token.gloss = 'hear';
+			}
+		}
+		if (base && ['とめる', '止める', '停める', '駐める'].includes(base) &&
+			/(?:駐車場|駐車スペース|車庫)に(?:[^。！？、]{1,12}を)?$/.test(preceding)) {
+			token.gloss = 'park a vehicle';
+		}
+		if ((base === '言う' || base === 'いう') &&
+			(object === '冗談' || (preceding.endsWith('ように') && /^(?:言|い)われ/.test(text.slice(starts[index]))))) {
+			token.gloss = token.gloss === 'say -ed' ? 'tell -ed' : 'tell';
+		}
 	});
 	return out;
 }
