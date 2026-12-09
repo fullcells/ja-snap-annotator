@@ -10,9 +10,9 @@ const gloss = async (text, word) => (await annotate(text)).find(t => t.text === 
 test('unglossed inflected words take their dictionary form\'s words2 gloss', async () => {
 	assert.equal(await gloss('質問に答えてください', '答えて'), 'answer');
 	assert.equal(await gloss('線で結んでください', '結んで'), 'tie');
-	assert.equal(await gloss('道を渡って', '渡って'), 'cross');
+	assert.equal(await gloss('道を渡って', '渡って'), 'to cross');
 	assert.equal(await gloss('電車に乗ったら', '乗ったら'), 'ride');
-	assert.equal(await gloss('渡らなかった', '渡ら'), 'cross');
+	assert.equal(await gloss('渡らなかった', '渡ら'), 'to cross');
 });
 
 test('the base form stays internal: tokens keep only text, isWord, gloss and phoneticToken', async () => {
