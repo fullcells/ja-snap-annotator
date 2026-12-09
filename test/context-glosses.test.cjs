@@ -101,7 +101,8 @@ test('transit and direction senses, only in their context', async () => {
 	assert.equal(await gloss('平日の昼間、普通は15分ごとに来ます。', '普通'), 'local (train)');
 	assert.notEqual(await gloss('普通は友達が来ます', '普通'), 'local (train)'); // no time: usually, not a train
 	assert.equal(await gloss('平日の7時台の電車', '台'), '(hour) range');
-	assert.equal(await gloss('レンタカーの予約確認書', '書'), 'document');
+	assert.equal(await gloss('レンタカーの予約確認書', '予約確認書'), 'booking confirmation');
+	assert.equal((await annotate('レンタカーの予約確認書', {latestSBWords: []})).find(t => t.text === '書')?.gloss, 'document');
 	assert.equal(await gloss('花子さんが運転するとき、何が必要ですか。', 'とき'), 'when');
 	assert.equal(await gloss('この駅は急行が通過します', '通過'), 'passes (without stopping)');
 	assert.equal(await gloss('電車の線路', '線路'), 'track');

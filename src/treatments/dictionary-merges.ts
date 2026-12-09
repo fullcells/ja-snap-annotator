@@ -124,7 +124,13 @@ export function mergeJapaneseDictionaryWords(
 				const start = starts[i]!, end = start + joined.length;
 				const own = ms.filter(m => m.start < end && m.end > start);
 				const edgeParticle = own[0]?.pos === '助詞' || own[own.length - 1]?.pos === '助詞';
-				const known = (isWords2Word(joined) && joinable(own, 'words2')) || (isJmdictWord(joined) && joinable(own, 'jmdict'))
+				// A listed lexical noun may start with a count, as in 一日乗車券. Require
+				// a counter AND a following noun, and never start midway through a number.
+				const countedNoun = own[0]?.pos_detail_1 === '数' && own[1]?.pos_detail_2 === '助数詞'
+					&& own.slice(2).some(m => m.pos === '名詞' && m.pos_detail_1 !== '接尾')
+					&& own.every(m => m.pos === '名詞') && !/[0-9０-９一二三四五六七八九十百千万億兆]$/u.test(text.slice(0, start))
+					&& isWords2Row(joined);
+				const known = countedNoun || (isWords2Word(joined) && joinable(own, 'words2')) || (isJmdictWord(joined) && joinable(own, 'jmdict'))
 					|| (isWords2Row(joined) && joinable(own, 'row') && !(edgeParticle && isOneMorpheme(joined)));
 				const form = known ? null : dictionaryForm(text, start, starts[j]!, end, ms);
 				if (!known && !(form && isWords2Word(form) && joinable(own, 'words2'))) continue;

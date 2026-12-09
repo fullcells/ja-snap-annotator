@@ -10,6 +10,8 @@
 //                             number), before readings
 // applyJapaneseNumberReadings  sets readings; run after dictionary reading resolution so the counting reading wins
 // applyJapaneseCounterGlosses  sets counting glosses; run after the snapshot and gloss treatments so it wins there too
+import { alignedJapanesePart } from '../readings/group-splits';
+import { morphemeSpans, type JapaneseMorpheme } from '../shared/morphemes';
 import type { AnnotatedToken, PhoneticToken } from '../types';
 
 const DIGIT = ['', 'いち', 'に', 'さん', 'よん', 'ご', 'ろく', 'なな', 'はち', 'きゅう'];
@@ -22,11 +24,21 @@ const KANJI_UNITS: Record<string, number> = { 十: 10, 百: 100, 千: 1000 };
 /** A number written in kanji numerals (十一, 二十四, 三百五十, 一万): its value, else null. 〇 is left to the marks treatment. */
 function parseKanjiNumber(text: string): number | null {
 	if (!/^[一二三四五六七八九十百千万]+$/.test(text) || text.startsWith('万')) return null; // 万 alone (万年) is not いちまん
-	let total = 0, section = 0, digit = 0;
+	let total = 0, section = 0, digit = 0, previousUnit = Infinity;
 	for (const c of text) {
 		if (KANJI_DIGITS[c]) { if (digit) return null; digit = KANJI_DIGITS[c]; }       // 二二: not a number
-		else if (KANJI_UNITS[c]) { section += (digit || 1) * KANJI_UNITS[c]; digit = 0; }
-		else { total += (section + digit || 1) * 10000; section = 0; digit = 0; }    // 万
+		else if (KANJI_UNITS[c]) {
+			const unit = KANJI_UNITS[c];
+			if (unit >= previousUnit) return null;
+			section += (digit || 1) * unit;
+			previousUnit = unit;
+			digit = 0;
+		} else { // 万 starts a new section.
+			if (total || !(section + digit)) return null;
+			total = (section + digit) * 10000;
+			section = digit = 0;
+			previousUnit = Infinity;
+		}
 	}
 	return total + section + digit;
 }
@@ -165,6 +177,7 @@ export const JAPANESE_COUNTERS: Record<string, CounterRule> = {
 	'日': dayRule(),
 	'日間': dayRule('かん'),
 	'時': plainCounter('じ', { 4: 'よ', 7: 'しち', 9: 'く' }),
+	'時半': plainCounter('じはん', { 4: 'よ', 7: 'しち', 9: 'く' }),
 	'時間': plainCounter('じかん', { 4: 'よ', 7: 'しち', 9: 'く' }),
 	'年': plainCounter('ねん', { 4: 'よ' }),
 	'円': plainCounter('えん', { 4: 'よ' }),
@@ -181,7 +194,7 @@ export const JAPANESE_COUNTERS: Record<string, CounterRule> = {
 // 月 a month, not the moon; 番線 a platform. Counters whose snapshot gloss already counts (人 (people), 回 times,
 // 歳 years old, 分 minute) are left as they are.
 export const JAPANESE_COUNTER_GLOSSES: Record<string, string> = {
-	'円': 'yen', '月': 'month', '日': 'day', '日間': 'days', '時': "o'clock", '時間': 'hours',
+	'円': 'yen', '月': 'month', '日': 'day', '日間': 'days', '時半': 'half past', '時': "o'clock", '時間': 'hours',
 	'羽': '(birds)', '本': '(long)',
 	'番線': 'platform', '番': 'number', '号': 'number', '号車': 'car (number)', '番目': '-th',
 	'丁目': 'block',
@@ -222,7 +235,23 @@ function isDateContext(tokens: AnnotatedToken[], i: number): boolean {
 	return OPEN.test(tokens[i + 1]?.text ?? '') && !!WEEKDAYS[tokens[i + 2]?.text ?? ''];
 }
 
-const phonetic = (text: string, reading: string): PhoneticToken => [[text, reading]];
+function phonetic(text: string, reading: string): PhoneticToken {
+	if (!isKanjiNumberText(text) || text.length === 1) return alignedJapanesePart([text, reading]);
+	const units: Record<string, string> = { 十: 'じゅう', 百: 'ひゃく', 千: 'せん', 万: 'まん' };
+	const parts: PhoneticToken = [...text].map((char, i) => {
+		const next = text[i + 1], previous = text[i - 1];
+		let kana = DIGIT[KANJI_DIGITS[char]] ?? units[char];
+		if ((char === '六' || char === '八') && next === '百') kana = char === '六' ? 'ろっ' : 'はっ';
+		if (char === '八' && next === '千') kana = 'はっ';
+		if (char === '百' && previous === '三') kana = 'びゃく';
+		if (char === '百' && (previous === '六' || previous === '八')) kana = 'ぴゃく';
+		if (char === '千' && previous === '三') kana = 'ぜん';
+		return [char, kana];
+	});
+	// A counter can change the last digit (二十四時 にじゅうよじ).
+	// Preserve that reading as a group when these standalone spans cannot explain it.
+	return parts.map(p => p[1]).join('') === reading ? parts : [[text, reading]];
+}
 
 /** Token boundaries for numbers: join comma-grouped numbers (21,300) and kanji numerals (十 + 一 → 十一) into one, and
     何 + counter into one question word (何 + 回 → 何回); after a number, split 分の into 分 + の and 日生 (a date of birth)
@@ -249,9 +278,9 @@ export function applyJapaneseNumberTokens(tokens: AnnotatedToken[]): AnnotatedTo
 			continue;
 		}
 		// 十 + 一 → 十一, 二 + 十 + 四 → 二十四: one number, read as one
-		if (isKanjiNumberText(t.text) && isKanjiNumberText(tokens[i + 1]?.text)) {
+		if (isKanjiNumberText(t.text) && tokens[i + 1] && isKanjiNumberText(t.text + tokens[i + 1].text)) {
 			let text = t.text, j = i;
-			while (isKanjiNumberText(tokens[j + 1]?.text) && isKanjiNumberText(text + tokens[j + 1].text)) text += tokens[++j].text;
+			while (tokens[j + 1] && isKanjiNumberText(text + tokens[j + 1].text)) text += tokens[++j].text;
 			if (j > i) { out.push({ text, isWord: 1, phoneticToken: phonetic(text, japaneseNumberReading(parseJapaneseNumber(text)!)) }); i = j; continue; }
 		}
 		// 何 + 回 → 何回 (how many times), 数 + 匹 → 数匹 (a few animals)
@@ -323,7 +352,7 @@ export function applyJapaneseNumberReadings(input: AnnotatedToken[]): AnnotatedT
 		const r = t.text === '日' && n === 1 && !isDateContext(tokens, i) ? { number: 'いち', counter: 'にち' } : rule(n, japaneseNumberReading(n));
 		prev.phoneticToken = phonetic(prev.text, r.number);
 		t.phoneticToken = phonetic(t.text, r.counter);
-		if (hasLeadingZero(prev.text)) prev.isWord = 1; // 04月: a zero-padded number read as its value
+		if (hasLeadingZero(prev.text) || /^[０-９]+$/.test(prev.text)) prev.isWord = 1; // Kuromoji may mark a full-width numeral as a symbol.
 	});
 	return tokens;
 }
@@ -353,4 +382,26 @@ export function applyJapaneseCounterGlosses(input: AnnotatedToken[]): AnnotatedT
 		if (t.text === '目' && (/^(?:[一二三四五六七八九十]つ|いくつ|つ|番)$/.test(prev ?? ''))) t.gloss = '-th';
 	});
 	return tokens;
+}
+
+/** Join a passenger capacity only when Kuromoji identifies 乗り as a nominal suffix.
+ * A verb stem in 五人乗りました (five people boarded) keeps its own token.
+ */
+export function mergeJapaneseSeatingCapacity(tokens: AnnotatedToken[], morphemes: JapaneseMorpheme[]): AnnotatedToken[] {
+	const suffixes = new Set(morphemeSpans(morphemes).filter(m =>
+		m.surface_form === '乗り' && m.pos === '名詞' && m.pos_detail_1 === '接尾').map(m => m.start));
+	if (!suffixes.size) return tokens;
+	const output: AnnotatedToken[] = [];
+	let end = 0;
+	for (const token of tokens) {
+		const people = output.at(-1), number = output.at(-2);
+		const n = parseJapaneseNumber(number?.text);
+		if (token.text === '乗り' && suffixes.has(end) && people?.text === '人' && number && n !== null) {
+			output.splice(-2, 2, { text: number.text + people.text + token.text, isWord: 1,
+				phoneticToken: [number, people, token].flatMap(t => t.phoneticToken ?? [[t.text]]),
+				gloss: n + '-seater' });
+		} else output.push(token);
+		end += token.text.length;
+	}
+	return output;
 }

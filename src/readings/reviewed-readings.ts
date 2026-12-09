@@ -3,6 +3,9 @@ import type { PhoneticToken } from '../types';
 // Small lexical supplements, not universal per-kanji readings. The unusual
 // spellings are retained verbatim; see README for source-text uncertainties.
 export const reviewedJapaneseReadings: [string, PhoneticToken][] = [
+  // Kenkyusha, Multilingual Vocabulary, airport facilities (p. 84).
+  ['手荷物受取所', [['手荷物', 'てにもつ'], ['受取', 'うけとり'], ['所', 'じょ']]],
+  ['一日乗車券', [['一', 'いち'], ['日', 'にち'], ['乗車券', 'じょうしゃけん']]],
   ['受け就ぐ', [['受', 'う'], ['け'], ['就', 'つ'], ['ぐ']]],
   ['授任', [['授', 'じゅ'], ['任', 'にん']]],
   ['心撃', [['心', 'しん'], ['撃', 'げき']]],

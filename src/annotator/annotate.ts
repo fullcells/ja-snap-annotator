@@ -4,7 +4,7 @@ import MyKuroshiro from "../tokenization/my-kuroshiro/core.js";
 import KuromojiAnalyzer from "kuroshiro-analyzer-kuromoji";
 import { mergeJapaneseTeForms } from '../treatments/token-treatments';
 // Numbers and counters (readings by the number's last digit, dates, times, weekdays, counting glosses).
-import { applyJapaneseNumberTokens, applyJapaneseNumberReadings, applyJapaneseCounterGlosses } from '../treatments/numbers';
+import { mergeJapaneseSeatingCapacity, applyJapaneseNumberTokens, applyJapaneseNumberReadings, applyJapaneseCounterGlosses } from '../treatments/numbers';
 // 〇 / × as marks (まる circle, ばつ cross) outside arithmetic and numerals.
 import { applyJapaneseMarks } from '../treatments/marks';
 import { applyJapaneseContextReadings } from '../readings/context-readings';
@@ -255,8 +255,8 @@ export async function annotate(text: string, options: JapaneseAnnotateOptions = 
 	tokens = await applyJapaneseContextVerbGlosses(tokens, morphemes);
 	// A counter after a number means its counting sense (円 yen, 月 month), stronger than the snapshot's noun gloss.
 	tokens = applyJapaneseCounterGlosses(tokens);
-	// Output
-	return tokens;
+	// Seat counts use the counter reading and distinguish nominal 乗り from a verb.
+	return mergeJapaneseSeatingCapacity(tokens, morphemes);
 }
 
 // Compatibility name retained for existing consumers. The implementation now

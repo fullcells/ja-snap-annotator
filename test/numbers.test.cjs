@@ -115,3 +115,34 @@ test('kanji numerals are one number; question counters are one word; 羽, 組, �
 	assert.deepEqual(t5.slice(0, 2).map(t => t.phoneticToken.map(p => p[1]).join('')), ['ふた', 'り']);
 	assert.equal((await tokens('五十三'))[0].gloss, '53'); // no words2 row: its value
 });
+
+test('seating capacities preserve counter readings and distinguish a verb after a passenger count', async () => {
+  for (const [word, kana, count] of [['一人乗り','ひとりのり',1], ['二人乗り','ふたりのり',2],
+    ['４人乗り','よにんのり',4], ['5人乗り','ごにんのり',5], ['十四人乗り','じゅうよにんのり',14]]) {
+    const term = (await annotate(word + 'の車')).find(t => t.text === word);
+    assert.equal(term?.gloss, count + '-seater', word);
+    assert.equal(reading([term]), kana);
+  }
+  for (const text of ['5人乗りました', '5人乗り、次で降りた', '5人乗り換えた']) {
+    assert.ok(!(await annotate(text)).some(t => t.text === '5人乗り'), text);
+  }
+});
+
+test('kanji fares span 万 and retain voiced readings on the right characters', async () => {
+  const [fare, yen] = await annotate('二万千三百円');
+  assert.deepEqual([fare.text, fare.gloss, yen.gloss], ['二万千三百','21300','yen']);
+  assert.deepEqual(fare.phoneticToken, [['二','に'],['万','まん'],['千','せん'],['三','さん'],['百','びゃく']]);
+  assert.deepEqual((await annotate('六百円'))[0].phoneticToken, [['六','ろっ'],['百','ぴゃく']]);
+  assert.deepEqual((await annotate('3日間'))[1].phoneticToken, [['日','か'],['間','かん']]);
+  assert.deepEqual((await annotate('2番線'))[1].phoneticToken, [['番','ばん'],['線','せん']]);
+});
+
+test('half-past times use the hour-counter reading of the preceding number', async () => {
+	for (const [text, kana] of [['9時半','くじはん'], ['四時半','よじはん'], ['７時半','しちじはん']]) {
+		const tokens = await annotate(text);
+		assert.equal(reading(tokens), kana);
+		assert.equal(tokens[0].isWord, 1);
+		assert.deepEqual(tokens[1].phoneticToken, [['時','じ'],['半','はん']]);
+		assert.equal(tokens[1].gloss, 'half past');
+	}
+});

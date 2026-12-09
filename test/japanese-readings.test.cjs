@@ -64,3 +64,35 @@ test('reviewed groups such as 日本 are read per character',async()=>{
  // True jukujikun stay whole.
  assert.deepEqual(await parts('今日'),[['今日','きょう']]);
 });
+
+test('refines dictionary-attested readings within compounds, respecting irregulars and protection', async () => {
+  for (const [text, expected] of [
+    ['運賃表', [['運','うん'],['賃','ちん'],['表','ひょう']]],
+    ['手荷物受取所', [['手','て'],['荷','に'],['物','もつ'],['受','うけ'],['取','とり'],['所','じょ']]],
+    ['雷門', [['雷','かみなり'],['門','もん']]],
+    ['時計', [['時計','とけい']]], ['大人', [['大人','おとな']]],
+  ]) assert.deepEqual((await annotate(text))[0].phoneticToken, expected, text);
+
+  // A cached group can be inside a word with no dictionary entry of its own.
+  const cached = [{text:'架空公園', isWord:1, phoneticToken:[['架空','かくう'],['公園','こうえん']]}];
+  assert.deepEqual(resolveJapaneseReadings(cached)[0].phoneticToken,
+    [['架','か'],['空','くう'],['公','こう'],['園','えん']]);
+  assert.deepEqual(resolveJapaneseReadings(cached, new Set(['公園'])), cached);
+});
+
+test('the offline snapshot keeps travel terms whole in sentences', async () => {
+  for (const [word, gloss] of Object.entries({
+    'サーキュラー・キー':'Circular Quay', '行き先':'destination', 'やって来る':'come along',
+    '一日乗車券':'one-day transit pass', '片道乗車券':'one-way ticket', '免責補償':'damage waiver',
+    '予約確認書':'booking confirmation', '出発ロビー':'departure lobby', '到着ゲート':'arrival gate',
+    '発車時刻':'departure time', '免許証番号':'licence number',
+  })) {
+    const text = word === 'やって来る' ? 'バスがやって来る。' : '「' + word + '」です。';
+    const tokens = await annotate(text);
+    const term = tokens.find(t => t.text === word);
+    assert.equal(term?.gloss, gloss, text);
+    assert.equal(term.phoneticToken.map(p => p[0]).join(''), word);
+  }
+  assert.equal(reading(await annotate('一日乗車券')), 'いちにちじょうしゃけん');
+  assert.ok(!(await annotate('十一日乗車券')).some(t => t.text === '一日乗車券'));
+});
