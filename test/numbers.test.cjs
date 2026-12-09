@@ -146,3 +146,17 @@ test('half-past times use the hour-counter reading of the preceding number', asy
 		assert.equal(tokens[1].gloss, 'half past');
 	}
 });
+
+test('full-width timetables and fares retain the printed numeral and count every digit', async () => {
+	for (const [text, numeral, kana] of [
+		['１１時半','１１','じゅういちじはん'], ['午前０時半','０','ごぜんれいじはん'],
+		['１５分','１５','じゅうごふん'], ['３0分','３0','さんじゅっぷん'],
+		['２１，３００円','２１，３００','にまんせんさんびゃくえん'],
+	]) {
+		const tokens = await annotate(text);
+		assert.equal(reading(tokens), kana, text);
+		assert.equal(tokens.map(t => t.text).join(''), text);
+		assert.equal(tokens.find(t => t.text === numeral)?.gloss, numeral.normalize('NFKC'));
+	}
+	assert.deepEqual((await annotate('１ ２')).map(t => t.text), ['１',' ','２']);
+});

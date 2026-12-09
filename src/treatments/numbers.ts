@@ -49,7 +49,7 @@ export function parseJapaneseNumber(text: string | undefined): number | null {
 	if (!text) return null;
 	const kanji = parseKanjiNumber(text);
 	if (kanji !== null) return kanji;
-	const ascii = text.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+	const ascii = text.replace(/[０-９，]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
 	if (!/^\d{1,16}$/.test(ascii) && !/^\d{1,3}(?:,\d{3})+$/.test(ascii)) return null; // 130, 04, 21,300
 	return Number(ascii.replace(/,/g, ''));
 }
@@ -253,10 +253,30 @@ function phonetic(text: string, reading: string): PhoneticToken {
 	return parts.map(p => p[1]).join('') === reading ? parts : [[text, reading]];
 }
 
+// Kuromoji may emit full-width digits one symbol at a time. Reassemble contiguous digits
+// before checking counters or comma groups, preserving the exact source characters.
+function joinWrittenDigits(tokens: AnnotatedToken[]): AnnotatedToken[] {
+	if (!tokens.some(t => /[０-９]/u.test(t.text))) return tokens;
+	const output: AnnotatedToken[] = [];
+	for (let i = 0; i < tokens.length; i++) {
+		const token = tokens[i];
+		if (!/^[0-9０-９]+$/.test(token.text)) { output.push(token); continue; }
+		let text = token.text;
+		while (/^[0-9０-９]+$/.test(tokens[i + 1]?.text ?? '')) text += tokens[++i].text;
+		if (!/[０-９]/.test(text) && text === token.text) { output.push(token); continue; }
+		const digits = text.normalize('NFKC');
+		const n = parseJapaneseNumber(digits);
+		const reading = n !== null && Number.isSafeInteger(n) ? japaneseNumberReading(n) : digits;
+		output.push({ text, isWord: 1, phoneticToken: [[text, reading]], gloss: digits });
+	}
+	return output;
+}
+
 /** Token boundaries for numbers: join comma-grouped numbers (21,300) and kanji numerals (十 + 一 → 十一) into one, and
     何 + counter into one question word (何 + 回 → 何回); after a number, split 分の into 分 + の and 日生 (a date of birth)
     into 日 + 生. */
-export function applyJapaneseNumberTokens(tokens: AnnotatedToken[]): AnnotatedToken[] {
+export function applyJapaneseNumberTokens(input: AnnotatedToken[]): AnnotatedToken[] {
+	const tokens = joinWrittenDigits(input);
 	const out: AnnotatedToken[] = [];
 	for (let i = 0; i < tokens.length; i++) {
 		const t = tokens[i];
@@ -269,11 +289,13 @@ export function applyJapaneseNumberTokens(tokens: AnnotatedToken[]): AnnotatedTo
 			continue;
 		}
 		// 21 , 300 (, 000 …) → 21,300
-		if (/^\d{1,3}$/.test(t.text) && tokens[i + 1]?.text === ',' && /^\d{3}$/.test(tokens[i + 2]?.text ?? '')) {
+		if (/^[0-9０-９]{1,3}$/.test(t.text) && /^[,，]$/.test(tokens[i + 1]?.text ?? '') && /^[0-9０-９]{3}$/.test(tokens[i + 2]?.text ?? '')) {
 			let text = t.text, j = i;
-			while (tokens[j + 1]?.text === ',' && /^\d{3}$/.test(tokens[j + 2]?.text ?? '')) { text += ',' + tokens[j + 2].text; j += 2; }
-			const n = Number(text.replace(/,/g, ''));
-			out.push({ text, isWord: 1, phoneticToken: phonetic(text, japaneseNumberReading(n)), gloss: text });
+			while (/^[,，]$/.test(tokens[j + 1]?.text ?? '') && /^[0-9０-９]{3}$/.test(tokens[j + 2]?.text ?? '')) { text += tokens[j + 1].text + tokens[j + 2].text; j += 2; }
+			const n = parseJapaneseNumber(text)!;
+			const gloss = text.normalize('NFKC');
+			const reading = Number.isSafeInteger(n) ? japaneseNumberReading(n) : gloss;
+			out.push({ text, isWord: 1, phoneticToken: phonetic(text, reading), gloss });
 			i = j;
 			continue;
 		}
@@ -347,9 +369,10 @@ export function applyJapaneseNumberReadings(input: AnnotatedToken[]): AnnotatedT
 			return;
 		}
 		const n = parseJapaneseNumber(prev?.text);
-		if (n === null || !prev) return;
+		if (n === null || !Number.isSafeInteger(n) || !prev) return;
 		// one day (1日間, or 1日 outside a date) is いちにち
-		const r = t.text === '日' && n === 1 && !isDateContext(tokens, i) ? { number: 'いち', counter: 'にち' } : rule(n, japaneseNumberReading(n));
+		const base = n === 0 && (t.text === '時' || t.text === '時半') ? 'れい' : japaneseNumberReading(n);
+		const r = t.text === '日' && n === 1 && !isDateContext(tokens, i) ? { number: 'いち', counter: 'にち' } : rule(n, base);
 		prev.phoneticToken = phonetic(prev.text, r.number);
 		t.phoneticToken = phonetic(t.text, r.counter);
 		if (hasLeadingZero(prev.text) || /^[０-９]+$/.test(prev.text)) prev.isWord = 1; // Kuromoji may mark a full-width numeral as a symbol.
