@@ -29,6 +29,15 @@ test('other counters: h-row, k-row, people, things', async () => {
 	for (const [text, want] of Object.entries(cases)) assert.equal(await read(text), want, text);
 });
 
+test('platform questions split 何 from the platform counter and keep their readings', async () => {
+	for (const text of ['何番線', '何番線から出ますか。']) {
+		const [question, platform] = await annotate(text);
+		assert.deepEqual([question.text, question.gloss, reading([question])], ['何', 'which', 'なん']);
+		assert.deepEqual([platform.text, platform.gloss, platform.phoneticToken],
+			['番線', 'platform', [['番', 'ばん'], ['線', 'せん']]]);
+	}
+});
+
 test('fractions read 分 as ぶん and keep the numerator and denominator in order', async () => {
 	for (const [text, kana, gloss] of [['4分の1', 'よんぶんのいち', '1/4'], ['十二分の五', 'じゅうにぶんのご', '5/12']]) {
 		const tokens = await annotate(text);

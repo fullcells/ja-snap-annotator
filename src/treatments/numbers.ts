@@ -195,7 +195,6 @@ const QUESTION_COUNTERS: Record<string, { reading: [string, string][]; gloss: st
 	'何月': { reading: [['何', 'なん'], ['月', 'がつ']], gloss: 'what month' },
 	'何人': { reading: [['何', 'なん'], ['人', 'にん']], gloss: 'how many people' },
 	'何回': { reading: [['何', 'なん'], ['回', 'かい']], gloss: 'how many times' },
-	'何番線': { reading: [['何', 'なん'], ['番', 'ばん'], ['線', 'せん']], gloss: 'which platform' },
 	'何羽': { reading: [['何', 'なん'], ['羽', 'わ']], gloss: 'how many (birds)' },
 	'何つ': { reading: [['何', 'いく'], ['つ', 'つ']], gloss: 'how many' }, // a written variant of いくつ
 	'数匹': { reading: [['数', 'すう'], ['匹', 'ひき']], gloss: 'a few (animals)' },
@@ -232,6 +231,14 @@ export function applyJapaneseNumberTokens(tokens: AnnotatedToken[]): AnnotatedTo
 	const out: AnnotatedToken[] = [];
 	for (let i = 0; i < tokens.length; i++) {
 		const t = tokens[i];
+		// Platform questions keep the same counter boundary as 2番線.
+		if (t.text === '何番線') {
+			out.push(
+				{ text: '何', isWord: 1, phoneticToken: phonetic('何', 'なん') },
+				{ text: '番線', isWord: 1, phoneticToken: [['番', 'ばん'], ['線', 'せん']] },
+			);
+			continue;
+		}
 		// 21 , 300 (, 000 …) → 21,300
 		if (/^\d{1,3}$/.test(t.text) && tokens[i + 1]?.text === ',' && /^\d{3}$/.test(tokens[i + 2]?.text ?? '')) {
 			let text = t.text, j = i;
@@ -307,7 +314,7 @@ export function applyJapaneseNumberReadings(input: AnnotatedToken[]): AnnotatedT
 		if (prev?.text === '何') {
 			const r = rule('nan', 'なん');
 			prev.phoneticToken = phonetic('何', r.number);
-			t.phoneticToken = phonetic(t.text, r.counter);
+			t.phoneticToken = t.text === '番線' ? [['番', 'ばん'], ['線', 'せん']] : phonetic(t.text, r.counter);
 			return;
 		}
 		const n = parseJapaneseNumber(prev?.text);
@@ -328,6 +335,7 @@ export function applyJapaneseCounterGlosses(input: AnnotatedToken[]): AnnotatedT
 		const question = QUESTION_COUNTERS[t.text];
 		if (question && !(t.text === '何分' && /^[、,]$/.test(tokens[i + 1]?.text ?? ''))) { t.gloss = question.gloss; return; }
 		if (isWeekday(tokens, i)) { t.gloss = WEEKDAYS[t.text][1]; return; }
+		if (t.text === '何' && tokens[i + 1]?.text === '番線') t.gloss = 'which';
 		const prev = tokens[i - 1]?.text;
 		const counting = isNumberText(prev) || prev === '何';
 		if (counting && JAPANESE_COUNTER_GLOSSES[t.text]) t.gloss = JAPANESE_COUNTER_GLOSSES[t.text];
