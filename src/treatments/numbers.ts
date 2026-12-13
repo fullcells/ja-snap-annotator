@@ -219,12 +219,57 @@ const WEEKDAYS: Record<string, [string, string]> = {
 	'月': ['げつ', 'Mon'], '火': ['か', 'Tue'], '水': ['すい', 'Wed'], '木': ['もく', 'Thu'], '金': ['きん', 'Fri'], '土': ['ど', 'Sat'], '日': ['にち', 'Sun'],
 };
 const RANGE = /^[〜～~・、,・\-－]$/, OPEN = /^[（(]$/, CLOSE = /^[）)]$/;
+const WAVE_DASH = /^[〜～~]$/;
+const WEEKDAY_NAME = /^[月火水木金土日](?:曜日?)?$/;
+
+// Printed ranges can include padding, but never infer a reading across lines.
+function adjacent(tokens: AnnotatedToken[], index: number, step: -1 | 1): number {
+	let i = index + step;
+	while (/^[ \t　]+$/.test(tokens[i]?.text ?? '')) i += step;
+	return i;
+}
+
+function weekdayPair(tokens: AnnotatedToken[], left: number, right: number): boolean {
+	return WEEKDAY_NAME.test(tokens[left]?.text ?? '') && WEEKDAY_NAME.test(tokens[right]?.text ?? '')
+		&& !isNumberText(tokens[left - 1]?.text); // 月 in 4月 is a month
+}
+
+// A counter can be a separate token (4 + 月) or part of a dictionary word (四月).
+const RANGE_UNITS = new Set([...Object.keys(JAPANESE_COUNTERS), 'ページ']);
+function rangeValue(text: string | undefined): boolean {
+	if (!text) return false;
+	if (isNumberText(text)) return true;
+	for (const unit of RANGE_UNITS) {
+		if (text.endsWith(unit) && isNumberText(text.slice(0, -unit.length))) return true;
+	}
+	return false;
+}
+
+// Read only a bounded range. In particular, 〜です, すご〜い and route labels
+// such as 新町〜海岸間 do not establish a spoken から.
+function isSpokenRange(tokens: AnnotatedToken[], index: number): boolean {
+	const left = adjacent(tokens, index, -1), right = adjacent(tokens, index, 1);
+	const start = tokens[left]?.text, end = tokens[right]?.text;
+	if (!start || !end) return false;
+	if (weekdayPair(tokens, left, right)) return true;
+	if (!rangeValue(start) && !(RANGE_UNITS.has(start) && isNumberText(tokens[left - 1]?.text))) return false;
+	// 午前9時〜午後5時
+	const next = end === '午前' || end === '午後' ? adjacent(tokens, right, 1) : right;
+	return rangeValue(tokens[next]?.text);
+}
+
+export function withRangeReading(token: AnnotatedToken, index: number, tokens: AnnotatedToken[]): AnnotatedToken {
+	if (!WAVE_DASH.test(token.text) || !isSpokenRange(tokens, index)) return token;
+	return { ...token, isWord: 1, phoneticToken: [[token.text, 'から']], gloss: token.gloss ?? 'from' };
+}
+
 function isWeekday(tokens: AnnotatedToken[], i: number): boolean {
 	const t = tokens[i];
 	if (!WEEKDAYS[t.text]) return false;
 	const at = (k: number) => tokens[i + k]?.text;
-	if (RANGE.test(at(-1) ?? '') && WEEKDAYS[at(-2) ?? ''] && !isNumberText(at(-3))) return true;
-	if (RANGE.test(at(1) ?? '') && WEEKDAYS[at(2) ?? ''] && !isNumberText(at(-1))) return true;
+	const before = adjacent(tokens, i, -1), after = adjacent(tokens, i, 1);
+	if (RANGE.test(tokens[before]?.text ?? '') && weekdayPair(tokens, adjacent(tokens, before, -1), i)) return true;
+	if (RANGE.test(tokens[after]?.text ?? '') && weekdayPair(tokens, i, adjacent(tokens, after, 1))) return true;
 	// (金) after a date: 14日（金）
 	if (OPEN.test(at(-1) ?? '') && CLOSE.test(at(1) ?? '') && (at(-2) === '日' || isNumberText(at(-2)))) return true;
 	return false;
@@ -377,7 +422,7 @@ export function applyJapaneseNumberReadings(input: AnnotatedToken[]): AnnotatedT
 		t.phoneticToken = phonetic(t.text, r.counter);
 		if (hasLeadingZero(prev.text) || /^[０-９]+$/.test(prev.text)) prev.isWord = 1; // Kuromoji may mark a full-width numeral as a symbol.
 	});
-	return tokens;
+	return tokens.map(withRangeReading);
 }
 
 /** Counting glosses: a counter after a number (or 何), 何 + counter words, and weekday abbreviations. */

@@ -2,7 +2,7 @@
 // abbreviations, comma-grouped numbers, and counting glosses.
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {annotate, japaneseNumberReading, applyJapaneseNumberReadings} = require('../dist');
+const {annotate, japaneseNumberReading, applyJapaneseNumberReadings, spellTokens} = require('../dist');
 const reading = tokens => tokens.flatMap(t => t.phoneticToken ?? [[t.text]]).map(p => p[1] ?? p[0]).join('');
 const read = async text => reading(await annotate(text, {latestSBWords: []}));
 const gloss = async (text, word) => (await annotate(text)).find(t => t.text === word)?.gloss;
@@ -61,12 +61,54 @@ test('a date of birth: 01日生 is the 1st + born', async () => {
 });
 
 test('weekday abbreviations in a range, a list or after a date', async () => {
-	assert.equal(await read('（月〜金）'), '（げつ〜きん）');
+	assert.equal(await read('（月〜金）'), '（げつからきん）');
 	assert.equal(await read('土・日'), 'ど・にち');
 	assert.equal(await read('14日（金）'), 'じゅうよっか（きん）');
 	assert.equal(await gloss('（月〜金）', '月'), 'Mon');
 	// a month and the moon are not weekdays
-	assert.equal(await read('4月〜5月'), 'しがつ〜ごがつ');
+	assert.equal(await read('4月〜5月'), 'しがつからごがつ');
+});
+
+test('spoken ranges keep から aligned with the original wave dash', async () => {
+	for (const [text, kana] of [
+		['1〜4', 'いちからよん'], ['６～１１歳', 'ろくからじゅういっさい'], ['二 ~ 四', 'に から よん'],
+		['４月〜５月', 'しがつからごがつ'], ['三月〜五月', 'さんがつからごがつ'],
+		['9時〜17時', 'くじからじゅうしちじ'], ['月 〜 金', 'げつ から きん'],
+		['月曜日～金曜日', 'げつようびからきんようび'], ['1〜4、5〜8', 'いちからよん、ごからはち'],
+	]) {
+		const tokens = await annotate(text);
+		assert.equal(tokens.map(t => t.text).join(''), text);
+		assert.equal(reading(tokens), kana, text);
+		for (const t of tokens.filter(t => /^[〜～~]$/.test(t.text))) {
+			assert.equal(t.isWord, 1);
+			assert.deepEqual(t.phoneticToken, [[t.text, 'から']]);
+			assert.equal(t.gloss, 'from');
+		}
+	}
+	for (const text of ['歩く順番に1〜4を書いてください。', '午前9時〜午後5時', '500円〜1,000円', '1ページ〜5ページ', '一つ〜四つ']) {
+		const mark = (await annotate(text)).find(t => t.text === '〜');
+		assert.deepEqual(mark?.phoneticToken, [['〜', 'から']], text);
+	}
+});
+
+test('wave dashes stay silent without a pair of range endpoints', async () => {
+	for (const text of ['〜', '〜4', '1〜', '〜てください', 'すご〜い', 'またね～', '1〜〜4', '1〜\n4', '1\n〜4',
+		'新町〜海岸間', '月〜です', '三月〜', '1〜です', '〜1回', '1・4', '1-4']) {
+		const tokens = await annotate(text);
+		assert.equal(tokens.map(t => t.text).join(''), text);
+		assert.ok(!reading(tokens).includes('から'), text);
+		for (const t of tokens.filter(t => /^[〜～~]$/.test(t.text))) assert.equal(t.isWord, 0, text);
+	}
+});
+
+test('pre-tokenized ranges gain a reading without mutating the source', async () => {
+	const source = [{text:'1',isWord:1}, {text:'〜',isWord:0}, {text:'4',isWord:1}];
+	const original = structuredClone(source);
+	for (const result of [applyJapaneseNumberReadings(source), await spellTokens(source)]) {
+		assert.deepEqual(result[1].phoneticToken, [['〜','から']]);
+		assert.equal(result[1].isWord, 1);
+	}
+	assert.deepEqual(source, original);
 });
 
 test('comma-grouped numbers are one number', async () => {

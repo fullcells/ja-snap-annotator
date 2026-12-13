@@ -4,7 +4,7 @@ import MyKuroshiro from "../tokenization/my-kuroshiro/core.js";
 import KuromojiAnalyzer from "kuroshiro-analyzer-kuromoji";
 import { mergeJapaneseTeForms } from '../treatments/token-treatments';
 // Numbers and counters (readings by the number's last digit, dates, times, weekdays, counting glosses).
-import { mergeJapaneseSeatingCapacity, applyJapaneseNumberTokens, applyJapaneseNumberReadings, applyJapaneseCounterGlosses } from '../treatments/numbers';
+import { mergeJapaneseSeatingCapacity, applyJapaneseNumberTokens, applyJapaneseNumberReadings, applyJapaneseCounterGlosses, withRangeReading } from '../treatments/numbers';
 // 〇 / × as marks (まる circle, ばつ cross) outside arithmetic and numerals.
 import { applyJapaneseMarks } from '../treatments/marks';
 import { applyJapaneseContextReadings } from '../readings/context-readings';
@@ -343,5 +343,5 @@ export async function spellTokens(tokens: AnnotatedToken[]): Promise<AnnotatedTo
 			return withPhoneticToken(token, phoneticToken.length > 0 ? phoneticToken : null);
 		})
 	);
-	return resolveJapaneseReadings(spelled);
+	return resolveJapaneseReadings(spelled).map(withRangeReading);
 }
