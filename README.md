@@ -12,6 +12,10 @@ const tokens = await annotate("猫のひげは高い。");
 
 Each token contains `text`, `isWord`, and—when available—`phoneticToken` and `gloss`. Glosses come from Contextual Rules, then the words2 snapshot, then from JMdict's English (see below); a word neither knows keeps a `null`/absent gloss, which an outer application (like word translation via lingop) can fill.
 
+For a sequence of captions, call `japaneseDocumentContext(texts)` once per document and pass the result as `annotate(text, { context })`. Local evidence such as shoes or a musical instrument takes precedence over the document default. A trusted `terms` map supplies local dictionary entries for names and jargon. It never changes the snapshot.
+
+Pass `readings` for source furigana or aliases. Each item has a UTF-16 `start` offset in the exact input, the matching `text`, a kana `reading` and an optional occurrence-specific `gloss`. The annotator ignores mismatches, overlapping hints and boundaries inside an indivisible reading. It preserves the input and converts katakana readings to hiragana.
+
 The library does not require an internet connection. It ships with Kuromoji's dictionary and a bundled JapaneseSBWords snapshot. In browser and Chrome-extension environments it checks once every 24 hours for a newer snapshot, stores it in IndexedDB, and keeps using local data if the check fails. A consumer can request an immediate check with `refreshJapaneseSBWordsSnapshot({ force: true })`.
 
 For browser packaging, copy Kuromoji's `dict` directory into a locally served asset directory and configure its URL before the first annotation:

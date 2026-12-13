@@ -1,3 +1,7 @@
+import { applyDocumentGlosses, type JapaneseDocumentContext } from '../glosses/document-context';
+import { applySourceReadings, type JapaneseReadingHint } from '../readings/source-hints';
+import { applyJapaneseDialogueGlosses } from '../glosses/dialogue';
+import { joinDialogueForms, joinObligations } from '../treatments/dialogue';
 import { spellingOverrides } from "../treatments/spelling-overrides";
 import { resolveJapaneseReadings } from '../readings/resolve-japanese-readings';
 import MyKuroshiro from "../tokenization/my-kuroshiro/core.js";
@@ -182,6 +186,10 @@ export type JapaneseAnnotateOptions = {
 	// Server-side wrappers can supply their current cache. Offline-first clients
 	// normally omit this and use MyJa's bundled/refreshed JapaneseSBWords instead.
 	latestSBWords?: SBWordRow2[];
+	/** Trusted, document-local dictionary entries. No mutations to the shared snapshot. */
+	terms?: ReadonlyMap<string, string>;
+	readings?: readonly JapaneseReadingHint[];
+	context?: JapaneseDocumentContext;
 };
 
 /** Preserve context-specific verb senses after a caller has applied generic dictionary glosses. */
@@ -220,7 +228,8 @@ export async function annotate(text: string, options: JapaneseAnnotateOptions = 
 	// Tokenize And Spell
 	let tokens = await tokenizeAndSpellWithKuroshiro(text);
 	const japaneseSBWords = options.latestSBWords ?? await getSnapshotJapaneseSBWords();
-	const words2Gloss = japaneseSBWordsGlossLookup(japaneseSBWords);
+	const sharedGloss = japaneseSBWordsGlossLookup(japaneseSBWords);
+	const words2Gloss = (word: string) => options.terms?.get(word) ?? sharedGloss(word);
 	// Kuromoji's analysis of the whole text: parts of speech for merging, base forms for the gloss fallbacks.
 	const morphemes: JapaneseMorpheme[] = await kuroshiro._analyzer.parse(text);
 	tokens = mergeJapaneseTeForms(tokens, morphemes);
@@ -228,9 +237,11 @@ export async function annotate(text: string, options: JapaneseAnnotateOptions = 
 	// のり + ば). This replaced the hand-written regroup list ("BRUTE MERGE").
 	const isOneMorpheme = (word: string) => kuroshiro._analyzer._analyzer.tokenize(word).length === 1; // Kuromoji's own reading
 	// Only JA→EN rows name units: EN→JA rows hold translations (where is it → どこですか, I → 私は), not tokens.
-	const isWords2Row = japaneseSBWordsHasRow(japaneseSBWords);
+	const hasRow = japaneseSBWordsHasRow(japaneseSBWords);
+	const isWords2Row = (word: string) => !!options.terms?.has(word) || hasRow(word);
 	tokens = mergeJapaneseDictionaryWords(tokens, text, morphemes, isWords2Row, isWords2Row, isJapaneseJmdictWord, isOneMorpheme);
 	tokens = await resplitKnownTokens(tokens);
+	tokens = joinDialogueForms(tokens, morphemes);
 	tokens = applyJapaneseNumberTokens(tokens);
 	tokens = resolveJapaneseReadings(tokens);
 	// Counting readings come after dictionary resolution, so 4時 is よじ and 3日間 みっかかん whatever the dictionary says.
@@ -253,10 +264,20 @@ export async function annotate(text: string, options: JapaneseAnnotateOptions = 
 	// few words by their neighbours (人に聞く ask, よく知らない well, 旅行中 during). Only on explicit evidence.
 	tokens = applyJapaneseContextGlosses(tokens, morphemes);
 	tokens = await applyJapaneseContextVerbGlosses(tokens, morphemes);
+	tokens = applyJapaneseDialogueGlosses(tokens, morphemes, words2Gloss);
 	// A counter after a number means its counting sense (円 yen, 月 month), stronger than the snapshot's noun gloss.
 	tokens = applyJapaneseCounterGlosses(tokens);
 	// Seat counts use the counter reading and distinguish nominal 乗り from a verb.
-	return mergeJapaneseSeatingCapacity(tokens, morphemes);
+	tokens = mergeJapaneseSeatingCapacity(tokens, morphemes);
+	tokens = joinObligations(tokens, morphemes);
+	tokens = applyDocumentGlosses(tokens, options.context, options.readings);
+	if (options.terms) {
+		tokens = tokens.map(token => {
+			const local = options.terms?.get(token.text);
+			return local && token.isWord ? { ...token, gloss: local } : token;
+		});
+	}
+	return applySourceReadings(tokens, text, options.readings ?? [], words2Gloss);
 }
 
 // Compatibility name retained for existing consumers. The implementation now

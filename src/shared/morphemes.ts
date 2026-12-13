@@ -8,6 +8,8 @@ export type JapaneseMorpheme = {
 	pos_detail_1?: string;
 	pos_detail_2?: string;
 	basic_form: string;
+	conjugated_form?: string;
+	conjugated_type?: string;
 	verbose?: { word_position?: number };
 };
 

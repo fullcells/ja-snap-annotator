@@ -8,8 +8,8 @@
 // - Words in kana: src/glosses/jmdict-kana-glosses.json. A kana form that may be several words has their glosses
 //   joined by " / " (かど: "excessive / corner").
 // - Inflected words (答えて, 渡らない): their dictionary form, through the base-form fallback's own rules (one inflected
-//   word, negative / desire endings split off and glossed from words2). Only dictionary forms with kanji are looked
-//   up here; kana verbs and adjectives are left to words2.
+//   word, negative / desire endings split off and glossed from words2). A kana verb stem may inherit an unambiguous
+//   dictionary gloss from its lemma.
 // - Content words only, by Kuromoji's analysis: particles, auxiliaries, symbols, fillers, numbers, names and
 //   dependent nouns (こと, ため, ところ) are never glossed from JMdict; the house notation and words2 cover them.
 import { spellings } from '../readings/jmdict-index';
@@ -20,6 +20,7 @@ import { morphemeSpans, type JapaneseMorpheme } from '../shared/morphemes';
 export { default as japaneseGlossSource } from './jmdict-glosses-source.json';
 
 
+const eToU = new Map([...'えけげせてねべめれ'].map((e, i) => [e, 'うくぐすつぬぶむる'[i]]));
 const HAN = /\p{Script=Han}/u;
 const JAPANESE = /[぀-ヿ㐀-鿿々]/;
 const SKIPPED_POS = new Set(['助詞', '助動詞', '記号', 'フィラー', 'その他']);
@@ -71,12 +72,37 @@ export function applyJapaneseJmdictGlosses(
 		if (!first || SKIPPED_POS.has(first.pos) || SKIPPED_DETAIL.has(first.pos_detail_1 ?? '')) return token;
 		// a name (大橋, 新町) is not glossed; a dictionary compound that contains one is (水上 + バス: water bus)
 		if (overlapping.every(m => m.pos_detail_1 === '固有名詞')) return token;
+		// A bare inflected stem is not a kana noun. Prefer an unambiguous
+		// verb entry, and never dump a list of unrelated homophones onto it.
+		if (first.pos === '動詞' && first.end === end && first.basic_form !== token.text && !HAN.test(token.text)) {
+			const verb = japaneseJmdictKanaGloss(first.basic_form);
+			if (verb && !verb.includes(' / ')) return { ...token, gloss: verb };
+		}
 		const reading = token.phoneticToken?.map(p => p[1] ?? p[0]).join('') ?? null;
 		const gloss = HAN.test(token.text) ? japaneseJmdictGloss(token.text, reading) : japaneseJmdictKanaGloss(token.text);
+		if (gloss?.includes(' / ') && first.pos === '動詞' && first.basic_form !== token.text) return token;
 		return gloss ? { ...token, gloss } : token;
 	});
 	// Inflected words: the dictionary form's JMdict gloss (with kanji only), through the base-form fallback's rules.
 	// Endings it splits off (ない, たい) are glossed from words2 only.
 	const baseGloss = (word: string) => words2(word) ?? (HAN.test(word) ? japaneseJmdictGloss(word) : null);
-	return applyJapaneseBaseFormGlosses(filled, text, morphemes, baseGloss);
+	const resolved = applyJapaneseBaseFormGlosses(filled, text, morphemes, baseGloss);
+	// A productive godan potential may itself be Kuromoji's lemma (頼める → 頼む).
+	// Only fall back after both dictionaries miss the whole form. Require an
+	// dictionary entry for the reconstructed form.
+	let offset = 0;
+	return resolved.map(token => {
+		const start = offset;
+		offset += token.text.length;
+		if (!token.isWord || token.gloss || !HAN.test(token.text)) return token;
+		const head = ms.find(m => m.start === start && m.end === offset);
+		if (!head || head.pos !== '動詞' || head.conjugated_type !== '一段') return token;
+		const form = head.basic_form, u = eToU.get(form.slice(-2, -1));
+		if (!u || !form.endsWith('る') || !form.startsWith(token.text)) return token;
+		const original = form.slice(0, -2) + u;
+		const verb = baseGloss(original);
+		if (!verb || !isJapaneseJmdictWord(original)) return token;
+		const imperative = token.text === form.slice(0, -1) && /^([！!。…]|$)/.test(text.slice(offset));
+		return { ...token, gloss: imperative ? verb : 'can ' + verb };
+	});
 }

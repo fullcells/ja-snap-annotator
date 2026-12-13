@@ -123,6 +123,12 @@ export function mergeJapaneseDictionaryWords(
 				const joined = tokens.slice(i, j + 1).map(t => t.text).join('');
 				const start = starts[i]!, end = start + joined.length;
 				const own = ms.filter(m => m.start < end && m.end > start);
+				// A homograph is not a licence to consume grammar. Keep 何 + な + ん,
+				// nominalizer + case particle and the suffixes in よさそう distinct.
+				if (joined === 'なん' && own[0]?.pos === '助動詞' && own[1]?.surface_form === 'ん') continue;
+				if (/^こと[がも]$/.test(joined) && own[1]?.pos === '助詞') continue;
+				if (joined === 'じゃあな' && /^[いかくけ]/.test(text.slice(end))) continue;
+				if (own.length > 1 && own.every(m => m.pos_detail_1 === '接尾') && own.some(m => m.pos !== '名詞' || !/\p{Script=Han}/u.test(m.surface_form))) continue;
 				const edgeParticle = own[0]?.pos === '助詞' || own[own.length - 1]?.pos === '助詞';
 				// A listed lexical noun may start with a count, as in 一日乗車券. Require
 				// a counter AND a following noun, and never start midway through a number.
@@ -132,6 +138,8 @@ export function mergeJapaneseDictionaryWords(
 					&& isWords2Row(joined);
 				const known = countedNoun || (isWords2Word(joined) && joinable(own, 'words2')) || (isJmdictWord(joined) && joinable(own, 'jmdict'))
 					|| (isWords2Row(joined) && joinable(own, 'row') && !(edgeParticle && isOneMorpheme(joined)));
+				// A stem followed by さそう belongs to the adjective, not a longer phrase to its left.
+				if (!known && own[own.length - 1]?.conjugated_form === 'ガル接続' && text.startsWith('さそう', end)) continue;
 				const form = known ? null : dictionaryForm(text, start, starts[j]!, end, ms);
 				if (!known && !(form && isWords2Word(form) && joinable(own, 'words2'))) continue;
 				const phonetic: PhoneticToken = tokens.slice(i, j + 1).flatMap(t => t.phoneticToken ?? [[t.text]]);
