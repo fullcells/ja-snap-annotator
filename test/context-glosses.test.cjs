@@ -202,6 +202,33 @@ test('ね closing a clause is right?; opening a sentence it is hey', async () =>
 
 // Context readings (src/readings/context-readings.ts)
 const readingOf = async (text, word) => (await token(text, word))?.phoneticToken.map(p => p[1] ?? p[0]).join('');
+test('開く and 空く follow their subjects across inflections without changing unrelated readings', async () => {
+	for (const [text, word, expected] of [
+		['次の駅では、どちらのドアが開きますか？', '開き', 'あき'],
+		['左側のドアが開きます', '開き', 'あき'],
+		['自動ドアがまもなく開く。', '開く', 'あく'],
+		['窓は開かない。', '開か', 'あか'],
+		['扉がゆっくりと開いた。', '開い', 'あい'],
+		['本を開きます。', '開き', 'ひらき'],
+		['ドアを開く。', '開く', 'ひらく'],
+		['会議を開く。', '開く', 'ひらく'],
+		['席が空くまで待ちます。', '空く', 'あく'],
+		['座席はまだ空かない。', '空か', 'あか'],
+		['空いているところに書いてください。', '空いて', 'あいて'],
+		['電車が空いています。', '空いて', 'すいて'],
+		['道路が空いた。', '空い', 'すい'],
+		['お腹が空いた。', '空い', 'すい'],
+	]) assert.equal(await readingOf(text, word), expected, text);
+
+	const text = 'ドアが開きます。本を開きます。';
+	const tokens = await annotate(text);
+	assert.equal(tokens.map(t => t.text).join(''), text);
+	assert.deepEqual(tokens.filter(t => t.text === '開き').map(t => t.phoneticToken),
+		[[['開','あ'],['き','き']], [['開','ひら'],['き','き']]]);
+	const hinted = await annotate('ドアが開く', { readings: [{start: 3, text: '開', reading: 'ひら'}] });
+	assert.equal(hinted.find(t => t.text === '開く').phoneticToken[0][1], 'ひら');
+});
+
 test('間 on its own is あいだ; as a suffix or inside a word it keeps its reading', async () => {
 	assert.equal(await readingOf('ホテルはレストランとカフェの間にあります。', 'の間'), 'のあいだ');
 	assert.equal(await readingOf('間', '間'), 'あいだ');

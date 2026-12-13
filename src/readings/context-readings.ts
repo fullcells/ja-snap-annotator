@@ -28,6 +28,19 @@ export function applyJapaneseContextReadings(tokens: AnnotatedToken[], text: str
 			set('撮', 'と');
 		}
 		if (/^降[るっり]$/.test(m.surface_form) && m.pos === '動詞' && precipitationBefore(morphemes, i)) set('降', 'ふ');
+		// A door opening on its own (あく) differs from opening something (をひらく).
+		// For 空く, a seat becomes available (あく), a train becomes less crowded (すく).
+		if (m.pos === '動詞' && (m.basic_form === '開く' || m.basic_form === '空く')) {
+			let particle = i - 1;
+			if (previous === 'と' && spans[particle]?.pos_detail_1 === '副詞化') particle--;
+			while (spans[particle]?.pos === '副詞') particle--;
+			if (['が', 'は'].includes(spans[particle]?.surface_form)) {
+				const subject = spans[particle - 1]?.surface_form;
+				if (m.basic_form === '開く' && ['ドア', '扉', '戸', '窓'].includes(subject)) set('開', 'あ');
+				if (m.basic_form === '空く' && ['席', '座席', '部屋', '時間'].includes(subject)) set('空', 'あ');
+				if (m.basic_form === '空く' && ['電車', '車内', '道路', '道', 'お腹', 'おなか', '腹'].includes(subject)) set('空', 'す');
+			}
+		}
 		if (m.surface_form === '場' && previous === '風呂') set('場', 'ば');
 		if (m.surface_form === '時' && ['朝食', '昼食', '夕食'].includes(previous)) set('時', 'じ');
 		if (m.surface_form === '外' && next === 'に' && spans[i + 2]?.basic_form === '出す') set('外', 'そと');
