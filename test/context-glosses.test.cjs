@@ -43,6 +43,19 @@ test('restores only the reviewed verb senses after generic dictionary glossing',
 	}
 });
 
+test('みたい after a verb in the て or で form expresses a desire to try it', async () => {
+	for (const text of ['新幹線とヘリコプター、どちらに乗ってみたいですか。', '食べてみたい', '読んでみたいです。']) {
+		assert.equal(await gloss(text, 'みたい'), 'want to try', text);
+	}
+	for (const text of ['みたい', '子供みたいだ', '初めてみたい。', '雨が降ったみたい。']) {
+		assert.equal(await gloss(text, 'みたい'), 'like', text);
+	}
+});
+
+test('や links examples in a list', async () => {
+	assert.equal(await gloss('お寺やお城', 'や'), 'and');
+});
+
 test('〇をつけて: mark, not attach', async () => {
 	assert.equal(await gloss('正しいほうに〇をつけてください。', 'つけて'), 'mark');
 	assert.equal(await gloss('×をつけてください', 'つけて'), 'mark');

@@ -87,6 +87,14 @@ export function applyJapaneseContextGlosses(tokens: AnnotatedToken[], morphemes:
 				if ((previous && QUESTION_WORDS.has(previous.surface_form)) || (previous?.pos === '名詞' && determiner && QUESTION_DETERMINERS.has(determiner.surface_form))) token.gloss = '-ever';
 				return;
 			}
+			// Kuromoji can analyse みたい as a single noun even after a verb (乗ってみたいです).
+			// Check the preceding verb and its connective, including voiced で as in 読んでみたい.
+			case 'みたい': {
+				const link = before(index);
+				if (link?.pos_detail_1 === '接続助詞' && (link.surface_form === 'て' || link.surface_form === 'で')
+					&& endingAt(link.start)?.pos === '動詞') token.gloss = 'want to try';
+				return;
+			}
 			case 'よく': {
 				const after = verbAfter(index);
 				if (startingAt(starts[index])?.pos === '副詞' && after?.verb && KNOWING_VERBS.has(after.verb)) token.gloss = 'well';
