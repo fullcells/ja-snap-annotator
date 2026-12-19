@@ -5,7 +5,6 @@
 // H: NODEJS Modue (CommonJS), NOT An ES6 Module (i.e. it does not support 'Imports and Exports')
 
 var MyUtil = require("./util.js");
-var nodesJsUtil = require("util");
 
 exports.Util = MyUtil;
 
@@ -309,7 +308,6 @@ exports.Kuroshiro = class {
 						// console.log('myTokens', myTokens);
 						// // console.log('tokensData', JSON.stringify(tokensData, null, '\t'));
 						// console.log('myTokens: %j', myTokens);
-						// console.log('myTokens u:', nodesJsUtil.inspect(myTokens,false,null));
 
 						let result = "";
 						switch (options.to) {
@@ -367,9 +365,6 @@ exports.Kuroshiro = class {
 										}
 										else { // furigana
 
-												// result += nodesJsUtil.inspect(tokensData,false,null);
-												// return nodesJsUtil.inspect(myTokens,false,null); // Returns SOMETHING.
-												// return JSON.parse( nodesJsUtil.inspect(tokensData,false,null) ); // Unable to process this
 												// return tokensData; // Still doesn't return anything.
 												// return JSON.stringify(tokensData); // Returns Nothing.
 												return myTokens;

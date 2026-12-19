@@ -1,7 +1,4 @@
-// Kuromoji morphemes (from kuroshiro-analyzer-kuromoji's parse() of the whole text), shared by token merging and the
-// gloss fallbacks.
-
-/** A Kuromoji morpheme, as kuroshiro-analyzer-kuromoji's parse() returns it. */
+/** Fields shared by the Japanese token merging and gloss treatments. */
 export type JapaneseMorpheme = {
 	surface_form: string;
 	pos: string;
@@ -13,7 +10,7 @@ export type JapaneseMorpheme = {
 	verbose?: { word_position?: number };
 };
 
-/** Morphemes with their character spans in the text (word_position is 1-based; otherwise they are laid end to end). */
+/** Morphemes with their character spans in the text (word_position is a 1-based UTF-16 offset; otherwise they are laid end to end). */
 export function morphemeSpans<M extends JapaneseMorpheme>(morphemes: M[]): (M & { start: number; end: number })[] {
 	let at = 0;
 	return morphemes.map(m => {

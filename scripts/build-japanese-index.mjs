@@ -1,6 +1,6 @@
 // Generate plain CommonJS modules with literal JSON imports so both Node and
 // offline browser bundlers can resolve every asset without filesystem APIs.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
@@ -17,7 +17,14 @@ function add(bins, key, value) {
   (bins[bucket(key)][key] ??= []).push(value);
 }
 
-for (const [surface, parts, gloss] of JSON.parse(readFileSync(source, 'utf8'))) {
+// A giant array literal exhausts the WebKit worker stack in some bundlers.
+// Keep the same data but guarantee that the browser parses it as JSON.
+const json = readFileSync(source, 'utf8');
+writeFileSync(join(output, 'jmdict-browser-data.js'), 'module.exports = JSON.parse(' + JSON.stringify(json) + ');\n');
+// Older builds copied the source file here. Avoid shipping it a second time.
+rmSync(join(output, 'jmdict-furigana.json'), { force: true });
+
+for (const [surface, parts, gloss] of JSON.parse(json)) {
   add(spellings, surface, gloss ? [parts, gloss] : [parts]);
   let offset = 0;
   const inflects = parts.at(-1)?.[0].endsWith(surface.slice(-1)) ? 1 : 0;

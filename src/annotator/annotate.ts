@@ -5,7 +5,7 @@ import { joinDialogueForms, joinObligations } from '../treatments/dialogue';
 import { spellingOverrides } from "../treatments/spelling-overrides";
 import { resolveJapaneseReadings } from '../readings/resolve-japanese-readings';
 import MyKuroshiro from "../tokenization/my-kuroshiro/core.js";
-import KuromojiAnalyzer from "kuroshiro-analyzer-kuromoji";
+import { KuromojinAnalyzer } from "../tokenization/kuromojin";
 import { mergeJapaneseTeForms } from '../treatments/token-treatments';
 // Numbers and counters (readings by the number's last digit, dates, times, weekdays, counting glosses).
 import { mergeJapaneseSeatingCapacity, applyJapaneseNumberTokens, applyJapaneseNumberReadings, applyJapaneseCounterGlosses, withRangeReading } from '../treatments/numbers';
@@ -31,39 +31,29 @@ export { refreshJapaneseSBWordsSnapshot } from '../snapshot/japanese-sb-words';
 const kuroshiro = new MyKuroshiro.Kuroshiro();
 
 export type JaSnapAnnotatorConfiguration = {
-	// Node consumers can omit this. Browser/extension builds should point it at
-	// their packaged copy of Kuromoji's dictionary assets.
+	/** URL or path to kuromojin.dict, or a legacy Kuromoji dictionary directory. */
 	dictionaryPath?: string;
 };
 
 let configuration: JaSnapAnnotatorConfiguration = {};
 
 export function configure(nextConfiguration: JaSnapAnnotatorConfiguration): void {
-	if (kuroshiro._analyzer || kuroshiroInitPromise) {
+	if (kuroshiroInitPromise) {
 		throw new Error('Configure ja-snap-annotator before its first annotation.');
 	}
 	configuration = { ...configuration, ...nextConfiguration };
 }
 
-let kuroshiroInitPromise: Promise<void> | null = null;
-async function ensureKuroshiroInitialized(): Promise<void> {
-	if (kuroshiro._analyzer) return; // already initialized
-
+let kuroshiroInitPromise: Promise<KuromojinAnalyzer> | undefined;
+function ensureKuroshiroInitialized(): Promise<KuromojinAnalyzer> {
 	if (!kuroshiroInitPromise) {
-		const analyzerOptions = configuration.dictionaryPath
-			? { dictPath: configuration.dictionaryPath }
-			: undefined;
-		kuroshiroInitPromise = kuroshiro
-			// Without an override, the analyzer resolves its installed Kuromoji
-			// dictionary automatically in Node.
-			.init(new KuromojiAnalyzer(analyzerOptions))
-			.catch((err) => {
-				kuroshiroInitPromise = null; // allow retry on next call
-				throw err;
-			});
+		const analyzer = new KuromojinAnalyzer(configuration.dictionaryPath);
+		kuroshiroInitPromise = kuroshiro.init(analyzer).then(() => analyzer).catch((error: unknown) => {
+			kuroshiroInitPromise = undefined;
+			throw error;
+		});
 	}
-
-	await kuroshiroInitPromise;
+	return kuroshiroInitPromise;
 }
 
 const symbolSpellingOverrides: Record<string, string> = {
@@ -202,9 +192,8 @@ export async function applyJapaneseContextVerbGlosses(tokens: AnnotatedToken[], 
 		let gloss: string | undefined;
 		if (token.text === '降り' || token.text === '降って') {
 			if (!weatherMorphemes) {
-				await ensureKuroshiroInitialized();
-				const parsed: JapaneseMorpheme[] = await kuroshiro._analyzer.parse(tokens.map(part => part.text).join(''));
-				weatherMorphemes = parsed;
+				const analyzer = await ensureKuroshiroInitialized();
+				weatherMorphemes = await analyzer.parse(tokens.map(part => part.text).join(''));
 			}
 			weatherSpans ??= morphemeSpans(weatherMorphemes);
 			const morphemeIndex = weatherSpans.findIndex(morpheme => morpheme.start === textPosition);
@@ -230,12 +219,13 @@ export async function annotate(text: string, options: JapaneseAnnotateOptions = 
 	const japaneseSBWords = options.latestSBWords ?? await getSnapshotJapaneseSBWords();
 	const sharedGloss = japaneseSBWordsGlossLookup(japaneseSBWords);
 	const words2Gloss = (word: string) => options.terms?.get(word) ?? sharedGloss(word);
-	// Kuromoji's analysis of the whole text: parts of speech for merging, base forms for the gloss fallbacks.
-	const morphemes: JapaneseMorpheme[] = await kuroshiro._analyzer.parse(text);
+	// Kuromojin's analysis of the whole text: parts of speech for merging, base forms for the gloss fallbacks.
+	const analyzer = await ensureKuroshiroInitialized();
+	const morphemes = await analyzer.parse(text);
 	tokens = mergeJapaneseTeForms(tokens, morphemes);
 	// Join pieces whose joined text is a known unit: a words2 row or a JMdict noun (あり + ます, 背 + が + 高い, 路面 + 電車,
 	// のり + ば). This replaced the hand-written regroup list ("BRUTE MERGE").
-	const isOneMorpheme = (word: string) => kuroshiro._analyzer._analyzer.tokenize(word).length === 1; // Kuromoji's own reading
+	const isOneMorpheme = (word: string) => analyzer.isOneMorpheme(word);
 	// Only JA→EN rows name units: EN→JA rows hold translations (where is it → どこですか, I → 私は), not tokens.
 	const hasRow = japaneseSBWordsHasRow(japaneseSBWords);
 	const isWords2Row = (word: string) => !!options.terms?.has(word) || hasRow(word);
@@ -246,13 +236,13 @@ export async function annotate(text: string, options: JapaneseAnnotateOptions = 
 	tokens = resolveJapaneseReadings(tokens);
 	// Counting readings come after dictionary resolution, so 4時 is よじ and 3日間 みっかかん whatever the dictionary says.
 	tokens = applyJapaneseNumberReadings(tokens);
-	// Readings by context (Kuromoji's parts of speech): 間 on its own is あいだ (between); 〜間 keeps かん.
+	// Readings by context (Kuromojin's parts of speech): 間 on its own is あいだ (between); 〜間 keeps かん.
 	tokens = applyJapaneseContextReadings(tokens, text, morphemes);
 	tokens = applyJapaneseMarks(tokens);
 	// Glossify
 	tokens = applyJapaneseSBWordsGlosses(tokens, japaneseSBWords);
 	// Fallback: an inflected word words2 has no row for takes its dictionary form's row (internal base form from
-	// Kuromoji), splitting off negative / desire endings so their meaning stays visible.
+	// Kuromojin), splitting off negative / desire endings so their meaning stays visible.
 	tokens = applyJapaneseBaseFormGlosses(tokens, text, morphemes, words2Gloss);
 	// Fallback: a content word words2 still has no gloss for takes its JMdict gloss (offline, imported in house style),
 	// chosen by spelling and resolved reading; inflected words by their dictionary form.
@@ -260,7 +250,7 @@ export async function annotate(text: string, options: JapaneseAnnotateOptions = 
 	// Apply deterministic/context-aware overrides last so they remain stronger
 	// than a generic JapaneseSBWords match.
 	tokens = applyJapaneseGlossTreatments(tokens);
-	// Grammatical context (Kuromoji's parts of speech and dictionary forms): に, と, でも by their verb or question word, and a
+	// Grammatical context (Kuromojin's parts of speech and dictionary forms): に, と, でも by their verb or question word, and a
 	// few words by their neighbours (人に聞く ask, よく知らない well, 旅行中 during). Only on explicit evidence.
 	tokens = applyJapaneseContextGlosses(tokens, morphemes);
 	tokens = await applyJapaneseContextVerbGlosses(tokens, morphemes);

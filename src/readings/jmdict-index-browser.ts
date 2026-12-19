@@ -1,12 +1,12 @@
 // Browser bundles can carry the one compact dictionary and build lookups on
 // demand. Node uses the generated index for short-lived server instances.
-import entries from './jmdict-furigana.json';
 import type { PhoneticToken } from '../types';
 import type { AlignedReading } from './jmdict-index';
 
 type Entry = [surface: string, parts: PhoneticToken, gloss?: string];
 type Definition = [parts: PhoneticToken, gloss?: string];
-const rows = entries as Entry[];
+// Generated together with the Node index by scripts/build-japanese-index.mjs.
+const rows: Entry[] = require('./jmdict-browser-data.js');
 let bySpelling: Map<string, Definition[]> | undefined;
 
 export function spellings(text: string): Definition[] {

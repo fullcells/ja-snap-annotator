@@ -8,12 +8,9 @@ The customized files under `src/tokenization/my-kuroshiro/` are derived from [Ku
 >
 > Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, subject to inclusion of the copyright and permission notice. The software is provided "AS IS", without warranty of any kind.
 
-Runtime dependencies include:
+## Japanese morphological analysis
 
-- `kuroshiro-analyzer-kuromoji` — MIT License, Copyright (c) 2015-2018 Hexen Qi.
-- `kuromoji` — Apache License 2.0, Copyright its respective contributors.
-
-Complete dependency license texts are included by npm in their respective installed packages.
+[Kuromojin 3.1.0](https://github.com/textlint/kuromojin/tree/v3.1.0) is distributed under the [MIT license](licenses/kuromojin-LICENSE.txt) and [Apache License 2.0](licenses/Apache-2.0.txt). Its `kuromojin.dict` contains the IPADIC data converted from kuromoji.js 0.1.2. The [dictionary notice](licenses/kuromojin-dictionary-NOTICE.md) includes the original credits and terms.
 
 ## Generated Japanese dictionary reading data
 
