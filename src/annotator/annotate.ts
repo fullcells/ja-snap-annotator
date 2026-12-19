@@ -33,6 +33,8 @@ const kuroshiro = new MyKuroshiro.Kuroshiro();
 export type JaSnapAnnotatorConfiguration = {
 	/** URL or path to kuromojin.dict, or a legacy Kuromoji dictionary directory. */
 	dictionaryPath?: string;
+	/** A verified, preloaded Kuromojin file. The caller handles persistent caching. */
+	dictionaryBytes?: Uint8Array;
 };
 
 let configuration: JaSnapAnnotatorConfiguration = {};
@@ -47,8 +49,11 @@ export function configure(nextConfiguration: JaSnapAnnotatorConfiguration): void
 let kuroshiroInitPromise: Promise<KuromojinAnalyzer> | undefined;
 function ensureKuroshiroInitialized(): Promise<KuromojinAnalyzer> {
 	if (!kuroshiroInitPromise) {
-		const analyzer = new KuromojinAnalyzer(configuration.dictionaryPath);
-		kuroshiroInitPromise = kuroshiro.init(analyzer).then(() => analyzer).catch((error: unknown) => {
+		const analyzer = new KuromojinAnalyzer(configuration.dictionaryPath, configuration.dictionaryBytes);
+		kuroshiroInitPromise = kuroshiro.init(analyzer).then(() => {
+			configuration = {};
+			return analyzer;
+		}).catch((error: unknown) => {
 			kuroshiroInitPromise = undefined;
 			throw error;
 		});

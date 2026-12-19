@@ -1,6 +1,6 @@
 {
   "name": "ja-snap-annotator",
-  "version": "0.3.16",
+  "version": "0.4.0",
   "private": true,
   "description": "Offline-first, snapshot-based Japanese annotation for TypeScript and JavaScript.",
   "license": "CC-BY-NC-SA-4.0",
@@ -14,6 +14,10 @@
       "types": "./dist/index.d.ts",
       "require": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
     }
   },
   "files": [
@@ -27,19 +31,21 @@
     "snapshot:update": "node scripts/export-japanese-sb-words.mjs",
     "snapshot:update:if-configured": "node scripts/export-japanese-sb-words.mjs --if-configured",
     "prebuild": "npm run snapshot:update:if-configured",
-    "build": "node scripts/build-japanese-index.mjs && tsc -p tsconfig.json",
+    "build": "node scripts/build-japanese-index.mjs && tsc -p tsconfig.json && node scripts/build-browser.mjs",
     "prepare": "npm run build",
     "dev": "node scripts/build-japanese-index.mjs && tsc -p tsconfig.json --watch",
     "test": "npm run build && node --test test/*.test.cjs",
     "readings:update": "node scripts/import-jmdict-furigana.mjs",
     "glosses:update": "node --max-old-space-size=6144 scripts/import-jmdict-glosses.mjs",
-    "release:pack": "npm run build && node scripts/package-release.mjs"
+    "release:pack": "npm run build && node scripts/package-release.mjs",
+    "browser:assets": "node scripts/build-browser.mjs --assets"
   },
   "dependencies": {
     "kuromojin": "3.1.0"
   },
   "devDependencies": {
     "@types/node": "^22.13.11",
+    "esbuild": "0.28.2",
     "fake-indexeddb": "^6.2.9",
     "typescript": "^5.8.2"
   },

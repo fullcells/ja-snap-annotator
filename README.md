@@ -122,3 +122,28 @@ To release: raise the version (`npm version minor --no-git-tag-version`, or patc
 ```
 
 Pin a version rather than "latest": annotations are generated data, and a new annotator changes readings, glosses and boundaries, so each consumer moves to a new release deliberately (install, re-annotate, review the diff). `npm run release:pack` still builds the same tarball locally into `releases/`.
+
+## Browser workers
+
+Use the dedicated entry point to keep dictionaries out of the application bundle.
+Initialize a single worker on demand, then reuse its annotator for each edit.
+
+```ts
+import { loadAnnotationAssets } from 'lingop/annotation-assets'
+import { createBrowserAnnotator } from 'ja-snap-annotator/browser'
+
+const assets = await loadAnnotationAssets({ language: 'ja', onProgress: p => postMessage(p) })
+const annotator = await createBrowserAnnotator(assets)
+const tokens = await annotator.annotate('今日は雨です。')
+```
+
+Lingop 0.8.103 adds this loader. It checks the compatible v1 manifest daily,
+verifies compressed files and retains a complete pack in IndexedDB when
+available. Wait for the factory to finish before accepting input. Link to
+`assets.noticesUrl` for attribution. The normal background words2 refresh
+continues independently of the dictionary cache.
+
+After building, run `npm run browser:assets` to generate `releases/browser`.
+The release workflow publishes the tagged commit's content-addressed data
+and notices to Google Cloud Storage, then updates the live manifest. Retry
+a failed upload by rerunning the same workflow on the release commit.

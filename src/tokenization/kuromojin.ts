@@ -29,12 +29,15 @@ type Morpheme = Omit<KuromojiToken, 'word_id' | 'word_type' | 'word_position'> &
 export class KuromojinAnalyzer {
 	private tokenizeForSentence!: (text: string) => KuromojiToken[];
 
-	constructor(private readonly dictionaryPath?: string) {}
+	constructor(private readonly dictionaryPath?: string, private dictionaryBytes?: Uint8Array) {}
 
 	async init(): Promise<void> {
-		const path = this.dictionaryPath || defaultDictionaryPath();
+		const path = this.dictionaryPath || (this.dictionaryBytes ? 'kuromojin.dict' : defaultDictionaryPath());
 		if (!path) throw new Error('Configure dictionaryPath with the URL of kuromojin.dict before annotating.');
-		const dictionary = await dictionaryFor(path);
+		const dictionary = this.dictionaryBytes
+			? await readKuromojinDictionary(this.dictionaryBytes, path, browserPlatform)
+			: await dictionaryFor(path);
+		this.dictionaryBytes = undefined;
 		const analyzer = new Analyzer(dictionary);
 		const view = createDefaultView(dictionary);
 		this.tokenizeForSentence = text => analyzer.analyze(text, [], view);
