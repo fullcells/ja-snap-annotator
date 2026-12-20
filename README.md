@@ -145,5 +145,10 @@ continues independently of the dictionary cache.
 
 After building, run `npm run browser:assets` to generate `releases/browser`.
 The release workflow publishes the tagged commit's content-addressed data
-and notices to Google Cloud Storage, then updates the live manifest. Retry
+and notices to Cloudflare R2, then updates the [live manifest](https://assets.lingo.camp/ja-snap-annotator/v1.json). Retry
 a failed upload by rerunning the same workflow on the release commit.
+
+The pinned Lingop publisher uses the GitHub runner's AWS CLI v2 and three
+Actions secrets, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`.
+Use object read/write access limited to the `camplingo-assets` bucket.
+Existing Google Cloud Storage copies remain available for rollback.
