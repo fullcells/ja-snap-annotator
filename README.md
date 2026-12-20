@@ -144,18 +144,24 @@ available. Wait for the factory to finish before accepting input. Link to
 continues independently of the dictionary cache.
 
 After building, run `npm run browser:assets` to generate `releases/browser`.
-The release workflow publishes the tagged commit's content-addressed data
-and notices to Cloudflare R2, then updates the [live manifest](https://assets.lingo.camp/ja-snap-annotator/v1.json). Retry
-a failed upload by rerunning the same workflow on the release commit.
+The release workflow publishes the tagged snapshot to Cloudflare R2.
+It updates [v1](https://assets.lingo.camp/ja-snap-annotator/v1.json) and
+[v2](https://assets.lingo.camp/ja-snap-annotator/v2.json) only after
+verifying each pack's objects and immutable manifest. Rerun the release
+commit to retry an interrupted publication.
 
-For an isolated compact candidate, run `npm run browser:compact` after
-`npm run browser:assets`. Append `-- --brotli` to include optional Brotli
-versions of the three JSON files alongside mandatory gzip. This creates
-`v2.json` beside v1, reuses the tokenizer, notices, kana and words files and
-checks every reading can recover its original spelling. The v2 Lingop
-loader restores those spellings before returning the usual engine input.
-Keep the current v1 release workflow in place during testing. Never replace
-the contents of an existing immutable manifest with a different encoding.
+Run `npm run browser:compact -- --brotli` after `npm run browser:assets`
+to build v2 locally. It reuses the tokenizer, notices, kana and words
+files, stores the readings without redundant spelling strings, and adds
+Brotli alternatives to the three gzip files. The builder verifies every
+restored spelling. Lingop 0.8.121 can load v2 with up to two concurrent
+downloads, native Brotli detection and per-file gzip recovery.
+
+To add v2 to a release already on v1, run the Release workflow on main
+with `compact_only` enabled. The package version must match the current
+release. The job compares the live and versioned v1 manifests and checks
+each file's path, length and SHA-256 before building and publishing only
+v2. Never replace the contents of an existing immutable manifest.
 
 The pinned Lingop publisher uses the GitHub runner's AWS CLI v2 and three
 Actions secrets, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`.
