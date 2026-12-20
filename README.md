@@ -148,6 +148,15 @@ The release workflow publishes the tagged commit's content-addressed data
 and notices to Cloudflare R2, then updates the [live manifest](https://assets.lingo.camp/ja-snap-annotator/v1.json). Retry
 a failed upload by rerunning the same workflow on the release commit.
 
+For an isolated compact candidate, run `npm run browser:compact` after
+`npm run browser:assets`. Append `-- --brotli` to include optional Brotli
+versions of the three JSON files alongside mandatory gzip. This creates
+`v2.json` beside v1, reuses the tokenizer, notices, kana and words files and
+checks every reading can recover its original spelling. The v2 Lingop
+loader restores those spellings before returning the usual engine input.
+Keep the current v1 release workflow in place during testing. Never replace
+the contents of an existing immutable manifest with a different encoding.
+
 The pinned Lingop publisher uses the GitHub runner's AWS CLI v2 and three
 Actions secrets, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`.
 Use object read/write access limited to the `camplingo-assets` bucket.

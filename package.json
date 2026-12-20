@@ -38,7 +38,8 @@
     "readings:update": "node scripts/import-jmdict-furigana.mjs",
     "glosses:update": "node --max-old-space-size=6144 scripts/import-jmdict-glosses.mjs",
     "release:pack": "npm run build && node scripts/package-release.mjs",
-    "browser:assets": "node scripts/build-browser.mjs --assets"
+    "browser:assets": "node scripts/build-browser.mjs --assets",
+    "browser:compact": "node scripts/build-compact.mjs"
   },
   "dependencies": {
     "kuromojin": "3.1.0"
